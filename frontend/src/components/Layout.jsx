@@ -1,16 +1,41 @@
-import { NavLink, Outlet, Link } from "react-router-dom";
-import { Home, BookOpen, Headphones, AudioLines, Layers, Gauge, Clapperboard } from "lucide-react";
+import { useState } from "react";
+import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
+import { Home, BookOpen, Headphones, AudioLines, Layers, Gauge, Clapperboard, NotebookPen, MoreHorizontal } from "lucide-react";
 import { VoiceSettings } from "./VoiceSettings";
 
 const NAV = [
   { to: "/dashboard", label: "Home", icon: Home, id: "dashboard" },
   { to: "/library", label: "Library", icon: BookOpen, id: "library" },
   { to: "/listening", label: "Listening", icon: Headphones, id: "listening" },
-  { to: "/connected", label: "Fast Speech", icon: Gauge, id: "connected", desktopOnly: true },
-  { to: "/scenes", label: "Scenes", icon: Clapperboard, id: "scenes", desktopOnly: true },
+  { to: "/connected", label: "Fast Speech", icon: Gauge, id: "connected", more: true },
+  { to: "/scenes", label: "Scenes", icon: Clapperboard, id: "scenes", more: true },
+  { to: "/notebook", label: "Notebook", icon: NotebookPen, id: "notebook", more: true },
   { to: "/accent", label: "Accent Lab", icon: AudioLines, id: "accent" },
   { to: "/review", label: "Review", icon: Layers, id: "review" },
 ];
+
+const MoreTab = () => {
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  const items = NAV.filter((n) => n.more);
+  const active = items.some((n) => pathname.startsWith(n.to));
+  return (
+    <div className="relative flex flex-1">
+      <button data-testid="tab-more-btn" onClick={() => setOpen(!open)} className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold ${active ? "text-primary" : "text-muted-foreground"}`}>
+        <MoreHorizontal size={20} /> More
+      </button>
+      {open && (
+        <div data-testid="tab-more-menu" className="rise absolute bottom-14 right-0 w-48 rounded-2xl border border-border bg-white p-2 shadow-xl">
+          {items.map((n) => (
+            <NavLink key={n.to} to={n.to} onClick={() => setOpen(false)} data-testid={`tab-${n.id}-link`} className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium ${isActive ? "bg-accent text-primary" : "hover:bg-muted"}`}>
+              <n.icon size={17} /> {n.label}
+            </NavLink>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const Logo = () => (
   <Link to="/dashboard" data-testid="logo-link" className="flex items-baseline gap-1.5">
@@ -21,18 +46,18 @@ export const Logo = () => (
 
 export default function Layout() {
   return (
-    <div className="paper-grain min-h-screen pb-24 md:pb-0">
+    <div className="paper-grain min-h-screen pb-24 lg:pb-0">
       <header className="sticky top-0 z-30 border-b border-border/70 bg-background/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-8">
           <Logo />
-          <nav className="hidden items-center gap-1 md:flex">
+          <nav className="hidden items-center gap-0.5 lg:flex">
             {NAV.map((n) => (
               <NavLink
                 key={n.to}
                 to={n.to}
                 data-testid={`nav-${n.id}-link`}
                 className={({ isActive }) =>
-                  `rounded-full px-4 py-2 text-sm font-medium transition-colors ${isActive ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`
+                  `rounded-full px-3 py-2 text-sm font-medium transition-colors ${isActive ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`
                 }
               >
                 {n.label}
@@ -45,8 +70,8 @@ export default function Layout() {
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12">
         <Outlet />
       </main>
-      <nav className="fixed inset-x-3 bottom-3 z-30 flex justify-between rounded-2xl border border-border bg-white/90 px-2 py-1.5 shadow-lg backdrop-blur-xl md:hidden">
-        {NAV.filter((n) => !n.desktopOnly).map((n) => (
+      <nav className="fixed inset-x-3 bottom-3 z-30 flex justify-between rounded-2xl border border-border bg-white/90 px-2 py-1.5 shadow-lg backdrop-blur-xl lg:hidden">
+        {NAV.filter((n) => !n.more).map((n) => (
           <NavLink
             key={n.to}
             to={n.to}
@@ -59,6 +84,7 @@ export default function Layout() {
             {n.label}
           </NavLink>
         ))}
+        <MoreTab />
       </nav>
     </div>
   );

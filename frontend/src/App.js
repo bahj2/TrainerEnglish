@@ -13,6 +13,7 @@ import AccentLab from "@/pages/AccentLab";
 import Review from "@/pages/Review";
 import Connected from "@/pages/Connected";
 import Scenes from "@/pages/Scenes";
+import Notebook from "@/pages/Notebook";
 
 function Protected({ children }) {
   const { user, loading } = useAuth();
@@ -36,6 +37,7 @@ function AppRouter() {
         <Route path="/review" element={<Review />} />
         <Route path="/connected" element={<Connected />} />
         <Route path="/scenes" element={<Scenes />} />
+        <Route path="/notebook" element={<Notebook />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

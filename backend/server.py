@@ -45,6 +45,9 @@ INDEXES: dict[str, list[IndexModel]] = {
     "coach": [IndexModel([("user_id", ASCENDING), ("word_id", ASCENDING)], name="user_word", unique=True)],
     "connected_progress": [IndexModel([("user_id", ASCENDING), ("pattern_id", ASCENDING)], name="user_pattern", unique=True)],
     "line_analysis": [IndexModel([("key", ASCENDING)], name="key", unique=True)],
+    "notebook": [IndexModel([("user_id", ASCENDING), ("phrase_key", ASCENDING)], name="user_phrase", unique=True),
+                 IndexModel([("user_id", ASCENDING), ("due", ASCENDING)], name="user_due"),
+                 IndexModel([("id", ASCENDING)], name="id", unique=True)],
 }
 
 
@@ -384,11 +387,19 @@ async def review_due(request: Request):
     user = await get_user(request)
     docs = await db.saved_words.find({"user_id": user["user_id"], "due": {"$lte": now().isoformat()}},
                                      {"_id": 0}).sort("due", 1).to_list(200)
-    return [{**WORD_MAP[d["word_id"]], "step": d.get("step", 0)} for d in docs if d["word_id"] in WORD_MAP]
+    return [{**WORD_MAP[d["word_id"]], "step": d.get("step", 0), "kind": "word"}
+            for d in docs if d["word_id"] in WORD_MAP] + \
+        await db.notebook.find({"user_id": user["user_id"], "due": {"$lte": now().isoformat()}},
+                               {"_id": 0, "user_id": 0}).sort("due", 1).to_list(200)
+
+
+def next_step(step: int, rating: str) -> int:
+    step = {"forgot": 0, "hard": step, "good": step + 1, "easy": step + 2}[rating]
+    return min(step, len(INTERVALS) - 1)
 
 
 class RateIn(BaseModel):
-    rating: str
+    rating: Literal["forgot", "hard", "good", "easy"]
 
 
 @api.post("/review/{word_id}")
@@ -397,14 +408,120 @@ async def review_rate(word_id: str, body: RateIn, request: Request):
     doc = await db.saved_words.find_one({"user_id": user["user_id"], "word_id": word_id}, {"_id": 0})
     if not doc:
         raise HTTPException(404, "Word not saved")
-    step = doc.get("step", 0)
-    step = {"forgot": 0, "hard": step, "good": step + 1, "easy": step + 2}.get(body.rating)
-    if step is None:
-        raise HTTPException(400, "Invalid rating")
-    step = min(step, len(INTERVALS) - 1)
+    step = next_step(doc.get("step", 0), body.rating)
     due = now() + timedelta(days=INTERVALS[step])
     await db.saved_words.update_one({"user_id": user["user_id"], "word_id": word_id},
                                     {"$set": {"step": step, "due": due.isoformat()}})
+    await mark_activity(user["user_id"])
+    return {"step": step, "due": due.isoformat(), "interval_days": INTERVALS[step]}
+
+
+# ---------- movie notebook ----------
+NOTEBOOK_SYS = (
+    "You help Khmer-speaking English learners learn from films, TV series and YouTube. "
+    "From the transcript, pick up to 12 items that are most useful for understanding everyday native speech: "
+    "phrasal verbs, idioms, informal expressions, and B2-C2 words. Skip basic A1-B1 words, names and swear words. "
+    "Prefer items a learner will hear again in other shows. For each item give: "
+    "phrase (dictionary/base form, e.g. 'put up with'); type (one of: phrasal verb, idiom, expression, word); "
+    "level (B2, C1 or C2); meaning_en (simple English, max 15 words); meaning_km (natural Khmer explanation); "
+    "formal (a more formal or written equivalent, or empty string); "
+    "sentence (copy the exact line from the transcript where it appears); "
+    "sounds_like (how ONLY the phrase itself sounds in fast speech as said in that line, e.g. 'pu-dup-with', "
+    "plain lowercase letters, no IPA, stressed syllable in CAPITALS). "
+    "meaning_km must be correct, natural Khmer that a Cambodian learner would write. "
+    "Reply ONLY with JSON: {\"items\": [...]}."
+)
+NB_TYPES = {"phrasal verb", "idiom", "expression", "word"}
+
+
+class ExtractIn(BaseModel):
+    text: str = Field(min_length=20, max_length=6000)
+    source: str = Field(default="", max_length=120)
+
+
+@api.post("/notebook/extract")
+async def notebook_extract(body: ExtractIn, request: Request):
+    user = await get_user(request)
+    chat = LlmChat(api_key=LLM_KEY, session_id=f"nb-{uuid.uuid4().hex}", system_message=NOTEBOOK_SYS) \
+        .with_model("anthropic", "claude-sonnet-5-5")
+    try:
+        raw = await chat.send_message(UserMessage(text=f"Source: {body.source or 'unknown'}\nTranscript:\n{body.text}"))
+        data = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
+        items = []
+        for it in data["items"][:12]:
+            t = str(it.get("type", "word")).lower()
+            items.append({
+                "phrase": str(it["phrase"]).strip(),
+                "type": t if t in NB_TYPES else "expression",
+                "level": str(it.get("level", "C1"))[:2],
+                "meaning_en": str(it.get("meaning_en", "")),
+                "meaning_km": str(it.get("meaning_km", "")),
+                "formal": str(it.get("formal", "") or ""),
+                "sentence": str(it.get("sentence", "")),
+                "sounds_like": str(it.get("sounds_like", "")),
+            })
+    except Exception as e:
+        logging.exception("notebook extract failed")
+        raise HTTPException(502, f"Could not read this transcript: {e}")
+    saved = await db.notebook.find({"user_id": user["user_id"]}, {"_id": 0, "phrase_key": 1}).to_list(2000)
+    keys = {d["phrase_key"] for d in saved}
+    await mark_activity(user["user_id"])
+    return [{**i, "saved": i["phrase"].lower() in keys} for i in items]
+
+
+class NoteIn(BaseModel):
+    phrase: str = Field(min_length=1, max_length=120)
+    type: Literal["phrasal verb", "idiom", "expression", "word"]
+    level: str = Field(default="C1", max_length=2)
+    meaning_en: str = Field(max_length=300)
+    meaning_km: str = Field(default="", max_length=600)
+    formal: str = Field(default="", max_length=120)
+    sentence: str = Field(default="", max_length=400)
+    sounds_like: str = Field(default="", max_length=200)
+    source: str = Field(default="", max_length=120)
+
+
+@api.post("/notebook")
+async def notebook_save(body: NoteIn, request: Request):
+    user = await get_user(request)
+    key = body.phrase.strip().lower()
+    existing = await db.notebook.find_one({"user_id": user["user_id"], "phrase_key": key}, {"_id": 0, "user_id": 0})
+    if existing:
+        return existing
+    doc = {**body.model_dump(), "id": uuid.uuid4().hex, "kind": "phrase", "phrase_key": key,
+           "user_id": user["user_id"], "step": 0, "due": now().isoformat(), "created_at": now().isoformat()}
+    await db.notebook.insert_one(doc)
+    doc.pop("_id", None)
+    doc.pop("user_id")
+    return doc
+
+
+@api.get("/notebook")
+async def notebook_list(request: Request):
+    user = await get_user(request)
+    return await db.notebook.find({"user_id": user["user_id"]}, {"_id": 0, "user_id": 0}) \
+        .sort("created_at", -1).to_list(2000)
+
+
+@api.delete("/notebook/{note_id}")
+async def notebook_delete(note_id: str, request: Request):
+    user = await get_user(request)
+    r = await db.notebook.delete_one({"user_id": user["user_id"], "id": note_id})
+    if not r.deleted_count:
+        raise HTTPException(404, "Not found")
+    return {"ok": True}
+
+
+@api.post("/notebook/{note_id}/review")
+async def notebook_review(note_id: str, body: RateIn, request: Request):
+    user = await get_user(request)
+    q = {"user_id": user["user_id"], "id": note_id}
+    doc = await db.notebook.find_one(q, {"_id": 0})
+    if not doc:
+        raise HTTPException(404, "Not found")
+    step = next_step(doc.get("step", 0), body.rating)
+    due = now() + timedelta(days=INTERVALS[step])
+    await db.notebook.update_one(q, {"$set": {"step": step, "due": due.isoformat()}})
     await mark_activity(user["user_id"])
     return {"step": step, "due": due.isoformat(), "interval_days": INTERVALS[step]}
 
@@ -533,9 +650,10 @@ async def dashboard(request: Request):
     return {
         "connected_mastered": mastered,
         "connected_total": len(PATTERNS),
+        "notebook_count": await db.notebook.count_documents({"user_id": uid}),
         "streak": compute_streak(st.get("days")),
         "saved": len(ids),
-        "due": due,
+        "due": due + await db.notebook.count_documents({"user_id": uid, "due": {"$lte": now().isoformat()}}),
         "listening": round(100 * st.get("listen_correct", 0) / lt) if lt else None,
         "pronunciation": round(st.get("pron_sum", 0) / pc) if pc else None,
         "suggestions": random.sample(unsaved, min(3, len(unsaved))),

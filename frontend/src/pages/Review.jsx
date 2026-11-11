@@ -6,6 +6,20 @@ import { PlayButton } from "@/components/PlayButton";
 import { Segment, ACCENTS } from "@/components/PracticeSettings";
 import { StressPattern } from "./WordPage";
 
+const PhraseBack = ({ w, accent }) => (
+  <div className="flip-face flip-back absolute inset-0 flex flex-col justify-center overflow-y-auto rounded-3xl border border-border bg-white p-8">
+    <div className="flex items-center gap-3">
+      <p className="font-serif text-4xl font-medium">{w.phrase}</p>
+      <PlayButton text={w.phrase} accent={accent} size="sm" variant="outline" testId="review-back-play-btn" />
+    </div>
+    {w.sounds_like && <p className="mt-1 font-mono text-sm text-muted-foreground">sounds like: {w.sounds_like}</p>}
+    <p data-testid="review-definition" className="mt-4 text-lg">{w.meaning_en}</p>
+    {w.meaning_km && <p lang="km" className="mt-1 font-khmer leading-loose text-stone-600">{w.meaning_km}</p>}
+    {w.formal && <p className="mt-2 text-sm text-muted-foreground">Formal: <b>{w.formal}</b></p>}
+    {w.sentence && <p className="mt-4 border-l-2 border-primary/40 pl-4 font-serif text-lg italic text-stone-600">“{w.sentence}”</p>}
+  </div>
+);
+
 const RATINGS = [
   { v: "forgot", l: "Forgot", c: "bg-red-600 hover:bg-red-700" },
   { v: "hard", l: "Hard", c: "bg-amber-600 hover:bg-amber-700" },
@@ -45,9 +59,11 @@ export default function Review() {
     );
 
   const w = cards[idx];
+  const isPhrase = w.kind === "phrase";
+  const label = isPhrase ? w.phrase : w.word;
   const rate = async (r) => {
-    const { data } = await api.post(`/review/${w.id}`, { rating: r });
-    toast(`“${w.word}” back in ${data.interval_days} day${data.interval_days > 1 ? "s" : ""}`);
+    const { data } = await api.post(isPhrase ? `/notebook/${w.id}/review` : `/review/${w.id}`, { rating: r });
+    toast(`“${label}” back in ${data.interval_days} day${data.interval_days > 1 ? "s" : ""}`);
     setFlipped(false);
     setIdx(idx + 1);
   };
@@ -66,12 +82,13 @@ export default function Review() {
       <div className="flip-card mt-8">
         <div className={`flip-inner relative min-h-[360px] ${flipped ? "flipped" : ""}`}>
           <div className="flip-face absolute inset-0 flex flex-col items-center justify-center rounded-3xl border border-border bg-white p-8 text-center">
-            <PlayButton key={w.id} text={w.word} accent={accent} size="lg" testId="review-play-btn" />
-            <p data-testid="review-word" className="mt-6 font-serif text-5xl font-medium">{w.word}</p>
+            <PlayButton key={w.id} text={label} accent={accent} size="lg" testId="review-play-btn" />
+            {isPhrase && <p className="mt-6 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground">{w.type} · from {w.source || "my notebook"}</p>}
+            <p data-testid="review-word" className="mt-4 font-serif text-5xl font-medium">{label}</p>
             <p className="mt-3 text-muted-foreground">Can you recall what it means?</p>
             <button data-testid="review-reveal-btn" onClick={() => setFlipped(true)} className="mt-8 rounded-full bg-foreground px-7 py-3 font-semibold text-background">Reveal</button>
           </div>
-          <div className="flip-face flip-back absolute inset-0 flex flex-col justify-center rounded-3xl border border-border bg-white p-8">
+          {isPhrase ? <PhraseBack w={w} accent={accent} /> : <div className="flip-face flip-back absolute inset-0 flex flex-col justify-center rounded-3xl border border-border bg-white p-8">
             <div className="flex items-center gap-3">
               <p className="font-serif text-4xl font-medium">{w.word}</p>
               <PlayButton text={w.word} accent={accent} size="sm" variant="outline" testId="review-back-play-btn" />
@@ -80,7 +97,7 @@ export default function Review() {
             <StressPattern w={w} className="mt-1" />
             <p data-testid="review-definition" className="mt-5 text-lg">{w.definition}</p>
             <p className="mt-4 border-l-2 border-primary/40 pl-4 font-serif text-lg italic text-stone-600">“{w.examples[0]}”</p>
-          </div>
+          </div>}
         </div>
       </div>
 
