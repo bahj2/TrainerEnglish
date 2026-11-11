@@ -35,9 +35,11 @@ export const PatternView = ({ p, onBack, onProgress }) => {
   const [round, setRound] = useState(null);
   const [scores, setScores] = useState([]);
   const [result, setResult] = useState(null);
-  const speedIdx = LADDER.findIndex((l) => l.value === speed);
+  const [roundSpeed, setRoundSpeed] = useState(speed);
+  const active = round && !result;
+  const speedIdx = LADDER.findIndex((l) => l.value === (active || result ? roundSpeed : speed));
 
-  const start = () => { setRound(shuffle(p.sentences)); setScores([]); setResult(null); };
+  const start = () => { setRoundSpeed(speed); setRound(shuffle(p.sentences)); setScores([]); setResult(null); };
 
   const done = async (score) => {
     const all = [...scores, score];
@@ -45,7 +47,7 @@ export const PatternView = ({ p, onBack, onProgress }) => {
     if (all.length < round.length) return;
     const avg = Math.round(all.reduce((a, b) => a + b, 0) / all.length);
     try {
-      const { data } = await api.post(`/connected/${p.id}/round`, { speed, score: avg });
+      const { data } = await api.post(`/connected/${p.id}/round`, { speed: roundSpeed, score: avg });
       setResult({ avg, ...data });
       onProgress(p.id, data);
       if (data.unlocked) {
@@ -60,8 +62,11 @@ export const PatternView = ({ p, onBack, onProgress }) => {
 
   const speedOptions = LADDER.map((l, i) => ({ value: l.value, label: i > openIdx ? <span className="inline-flex items-center gap-1"><Lock size={11} />{l.label}</span> : l.label }));
   const pickSpeed = (v) => {
+    if (active) return toast("Finish this round before changing speed.");
     if (LADDER.findIndex((l) => l.value === v) > openIdx) return toast("Score 90% at the previous speed to unlock this one.");
     setSpeed(v);
+    setResult(null);
+    setRound(null);
   };
 
   return (
@@ -78,7 +83,7 @@ export const PatternView = ({ p, onBack, onProgress }) => {
       <section className="rounded-3xl border border-border bg-white p-6 sm:p-10">
         <div className="flex flex-wrap items-center gap-3">
           <Segment testId="connected-accent" options={ACCENTS} value={accent} onChange={setAccent} />
-          <Segment testId="connected-speed" options={speedOptions} value={speed} onChange={pickSpeed} />
+          <Segment testId="connected-speed" options={speedOptions} value={active ? roundSpeed : speed} onChange={pickSpeed} />
         </div>
 
         {!round && (
@@ -105,7 +110,7 @@ export const PatternView = ({ p, onBack, onProgress }) => {
               {result.unlocked ? <><Trophy size={18} className="text-primary" />{result.level >= LADDER.length ? "Pattern mastered! Your ear handles 1.5x." : `New speed unlocked: ${LADDER[result.level].label}`}</> : result.avg >= 90 ? "Great round." : "Reach 90% to unlock the next speed. Try again."}
             </p>
             <button data-testid="connected-again-btn" onClick={start} className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 font-semibold">
-              <RotateCcw size={16} /> {result.unlocked && result.level < LADDER.length ? `Start ${LADDER[result.level].label}` : "Practise again"}
+              <RotateCcw size={16} /> {result.unlocked && result.level < LADDER.length ? `Start ${LADDER[result.level].label}` : `Practise again at ${LADDER.find((l) => l.value === speed).label}`}
             </button>
           </div>
         )}

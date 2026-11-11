@@ -23,8 +23,10 @@ Upper-intermediate/advanced English learners (IELTS/TOEFL, university, business)
 - Spaced review (1/3/7/14/30 days; Forgot/Hard/Good/Easy)
 - Voice setting AI vs device, automatic fallback
 - Tested: iteration_1 100% backend & frontend
+- Fast Speech / Connected Speech (/connected): 6 patterns (linking, swallowed T, gonna/wanna, weak forms, dropped H, D+you=J) with English + Khmer rules; speed ladder 0.75x→1x→1.5x; type-what-you-hear with 'sounds like' feedback; 90% round unlocks next speed; progress per user; dashboard mastered count. Tested iteration_2.
 
 ## Backlog
+- P1: London accent (Adele-style) pack; accept contractions (gonna) as correct; more sentences per pattern
 - P1: Dedicated British voice provider (ElevenLabs); progress charts; daily goal & reminder emails; add own words
 - P2: More accents, larger word bank, mini listening passages, teacher/class mode
 - Minor: error states on page loads; inflected gap answers vs base-form distractors

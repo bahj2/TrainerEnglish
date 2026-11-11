@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { PatternList } from "./connected/PatternList";
 import { PatternView } from "./connected/PatternView";
@@ -8,7 +9,7 @@ export default function Connected() {
   const [openId, setOpenId] = useState(null);
 
   useEffect(() => {
-    api.get("/connected").then(({ data }) => setPatterns(data));
+    api.get("/connected").then(({ data }) => setPatterns(data)).catch(() => toast.error("Could not load patterns. Please refresh."));
   }, []);
 
   const onProgress = (id, data) =>

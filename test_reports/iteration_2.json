@@ -1,0 +1,31 @@
+{
+  "summary": "Tested the new Connected Speech + Speed Ladder feature (backend + frontend) and ran a quick dashboard smoke test. Backend: 7/7 pytest tests pass. They cover: 6 patterns, each with level 0 / empty best, 5 sentences and Khmer rule text; 401 without a session; 404 for an unknown pattern; 422 for an invalid speed or a score outside 0-100; locked normal/xfast return 400; a slow score of 80 gives no unlock and sets best=80, and a lower later score keeps best at 80; 90 unlocks (level 1); practising slow again is allowed with no extra unlock; normal 89 does not unlock, 95 does; xfast 92 gives level 3, and xfast is still accepted after level 3 (level stays 3); progress persists in GET; dashboard connected_mastered=1 and connected_total=6; tts speed=xfast returns audio/mpeg. Frontend (Playwright, cookie session): nav-connected-link, dashboard shortcut-connected (shows '0 of 6 patterns mastered · up to 1.5x') and listening-connected-link all reach /connected. The page shows 6 cards with level chips. Opening a pattern shows the title, Khmer rule (Noto Sans Khmer) and both example play buttons (TTS calls slow and xfast). Clicking a locked speed shows a toast and leaves the speed unchanged. Ran full rounds at 0.75x, 1x and 1.5x: ladder chips are 1/2/3 steps, the replay button works, and feedback shows missed words and sounds-like. Results: 97% unlocked 1x, 100% unlocked 1.5x, 0% gave the 'Reach 90%' message, then 100% showed 'Pattern mastered'. Back on the list the card shows Mastered and the count reads '1 of 6 patterns mastered'. Mobile 390px keeps 5 tabs with no horizontal overflow. No page errors and no API 4xx/5xx. One UI bug found (wrong speed label on the round result).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PatternView result card", "issue": "After an unlock, done() calls setSpeed(next), so the result header 'LADDER[speedIdx].label round' shows the NEW speed. A 0.75x round showed '1X ROUND' and a 1x round showed '1.5X ROUND'. Changing the speed segment while the result is visible also changes the label. Fix: store the round's speed when start() runs (e.g. roundSpeed state) and use it for the label and the POST.", "selector": "[data-testid=connected-result]", "priority": "MEDIUM"},
+      {"component": "PatternView speed segment during a round", "issue": "The connected-speed segment stays active during a round. If the user switches speed mid-round, the rest of the ladder changes and the average is POSTed under the newly selected speed. The user can finish most of a round at 0.75x, switch to the open speed, and get the unlock. Fix: disable the segment while a round is running, or lock the round speed at start().", "selector": "[data-testid=connected-speed]", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Connected page load", "issue": "api.get('/connected') has no catch, so a failure leaves the page stuck on 'Loading…'.", "affected_selectors": ["connected-page"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_connected_api.py", "/app/test_reports/pytest/pytest_connected.xml"],
+  "action_items": [
+    "Store the round speed at start() in PatternView and use it for the result label ('X round') and the POST body, instead of the live `speed` state that setSpeed changes after an unlock",
+    "Disable the speed (and optionally accent) Segment while a round is in progress",
+    "Optional: add a catch / error state for the GET /connected load in Connected.jsx"
+  ],
+  "critical_code_review_comments": [
+    "LadderItem: the replay-target button and the ladder use the same client cache key, but clicking replay while the first ladder fetch is still in flight sends a duplicate /api/tts request (seen in logs). Harmless because the backend caches TTS.",
+    "compareWords counts contractions as single tokens ('I'll'), so typing 'I will' scores lower. Expected, but the placeholder only mentions gonna/going to."
+  ],
+  "updated_files": ["/app/backend/tests/test_connected_api.py"],
+  "success_rate": {"backend": "100%", "frontend": "95%"},
+  "test_credentials": "session_token test_session_1 (test-user-1)",
+  "seed_data_creation": "None. As requested, db.connected_progress for test-user-1 was reset (deleteMany user_id=test-user-1) at the end and by the pytest fixture before and after. The dashboard shows 0/6 again. mark_activity updated the test-user-1 stats days (streak) as a side effect.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: REACT_APP_BACKEND_URL=... pytest tests/test_connected_api.py (its module fixture deletes test-user-1's connected_progress before and after). In Playwright the current sentence can be read from the React fiber of connected-type-input (memoizedProps.s.text), or by capturing /api/tts request text on the first ladder play. Headless audio resolves quickly, so playback was not verified by ear."
+}
