@@ -19,7 +19,7 @@ const QuestionsReview = ({ questions, answers }) => (
             {ok ? <Check className="text-emerald-700" size={18} /> : <X className="text-red-600" size={18} />}
           </div>
           <div className="ml-7 mt-2 space-y-2 text-sm">
-            <p>Your answer: <b className={ok ? "text-emerald-800" : "text-red-700"}>{given || "(no answer)"}</b> · Correct: <b>{q.answer}</b></p>
+            <p>Your answer: <b className={ok ? "text-emerald-800" : "text-red-700"}>{given || "(no answer)"}</b> · Correct: <b>{/^[A-D]$/i.test(String(q.answer).trim()) && q.options?.length ? q.options["ABCD".indexOf(q.answer.trim().toUpperCase())] : q.answer}</b></p>
             {q.evidence && <blockquote className="border-l-4 border-amber-400 bg-amber-50 px-3 py-2 font-serif">“{q.evidence}”</blockquote>}
             <Bi en={q.explanation_en} km={q.explanation_km} />
             {q.how_to_en && <Bi className="border-t border-border pt-2" en={`Technique: ${q.how_to_en}`} km={q.how_to_km} />}
@@ -39,7 +39,7 @@ const Text = ({ title, children }) => (
 
 const FullReview = ({ doc, sections, onOpen }) => (
   <div className="grid gap-3 sm:grid-cols-2">
-    {doc.review.sections.map((s) => {
+    {(doc.review?.sections || []).map((s) => {
       const item = sections.find((x) => x.skill === s.skill);
       return (
         <button key={s.skill} data-testid={`review-section-${s.skill}`} disabled={!item} onClick={() => onOpen(item.id)}
@@ -64,11 +64,11 @@ export const Review = ({ doc, sections, onOpen }) => {
         <p className="text-sm text-stone-300">{doc.title} · {doc.detail}</p>
       </div>
       {doc.skill === "full" && <FullReview doc={doc} sections={sections} onOpen={onOpen} />}
-      {doc.skill === "reading" && <><Text title="Show the passage">{r.passage.split(/\n\n+/).map((p, i) => <p key={i}>{p}</p>)}</Text><QuestionsReview questions={r.questions} answers={r.answers} /></>}
+      {doc.skill === "reading" && <><Text title="Show the passage">{(r.passage || "").split(/\n\n+/).map((p, i) => <p key={i}>{p}</p>)}</Text><QuestionsReview questions={r.questions || []} answers={r.answers} /></>}
       {doc.skill === "listening" && (
         <>
-          <Text title="Show the transcript">{r.script.map((l, i) => <p key={i}><b className="mr-2 font-sans text-xs uppercase text-muted-foreground">{l.name}</b>{l.text}</p>)}</Text>
-          <QuestionsReview questions={r.questions} answers={r.answers} />
+          <Text title="Show the transcript">{(r.script || []).map((l, i) => <p key={i}><b className="mr-2 font-sans text-xs uppercase text-muted-foreground">{l.name}</b>{l.text}</p>)}</Text>
+          <QuestionsReview questions={r.questions || []} answers={r.answers} />
         </>
       )}
       {doc.skill === "writing" && (
@@ -80,7 +80,7 @@ export const Review = ({ doc, sections, onOpen }) => {
           <WritingFeedback r={r.result} exam={doc.exam} />
         </>
       )}
-      {doc.skill === "speaking" && r.questions.map((q, i) => (
+      {doc.skill === "speaking" && (r.questions || []).map((q, i) => (
         <div key={i} data-testid={`review-speaking-${i}`} className="rounded-2xl border border-border bg-white p-5">
           <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold">{q.part}</span>
           <p className="mt-3 font-serif text-xl">{q.prompt}</p>

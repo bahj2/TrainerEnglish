@@ -11,8 +11,8 @@ const DOMAIN = { ielts: [0, 9], toefl: [30, 120], duolingo: [10, 160] };
 
 export const ScoreChart = ({ items, exam }) => {
   const rows = items.filter((h) => h.score !== null && h.score !== undefined)
-    .map((h, i) => ({ n: i + 1, date: new Date(h.created_at).toLocaleDateString(), [h.skill]: Number(h.score) }));
-  const used = SKILLS.filter((s) => rows.some((r) => r[s.key] !== undefined));
+    .map((h, i) => ({ n: i + 1, date: new Date(h.created_at).toLocaleDateString(), ...Object.fromEntries(SKILLS.map((s) => [s.key, s.key === h.skill ? Number(h.score) : null])) }));
+  const used = SKILLS.filter((s) => rows.some((r) => r[s.key] !== null));
   if (rows.length < 2) {
     return <p data-testid="history-chart-empty" className="rounded-2xl bg-muted p-6 text-sm text-muted-foreground">Finish at least two real-exam-mode tests to see your progress line. <span lang="km" className="font-khmer">ធ្វើតេស្តយ៉ាងតិច ២ ដង ដើម្បីឃើញក្រាហ្វ។</span></p>;
   }

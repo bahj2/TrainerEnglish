@@ -18,9 +18,9 @@ export const SpeakingSet = ({ set, exam, onComplete, examMode, mockId }) => {
     if (vals.length === n) {
       const avg = vals.reduce((a, b) => a + b, 0) / n;
       const score = exam === "ielts" ? Math.round(avg * 2) / 2 : exam === "toefl" ? Math.round(avg) : 5 * Math.round(avg / 5);
-      if (examMode) saveHistory({ exam, skill: "speaking", score, detail: `${n} answers`, title: set.title, mock_id: mockId,
+      if (examMode) saveHistory({ exam, skill: "speaking", score, detail: `${n} answer${n === 1 ? "" : "s"}`, title: set.title, mock_id: mockId,
         review: { questions: set.questions.map((q, k) => ({ part: q.part, prompt: q.prompt, result: allRes[k] })) } });
-      onComplete?.({ skill: "speaking", score, detail: `${n} answers` });
+      onComplete?.({ skill: "speaking", score, detail: `${n} answer${n === 1 ? "" : "s"}` });
     }
   };
 

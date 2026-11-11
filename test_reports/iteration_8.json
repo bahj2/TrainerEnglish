@@ -1,0 +1,32 @@
+{
+  "summary": "Iteration 8: Mock Test History + Study Guide. Backend: 6/6 pytest pass (POST returns id; list filtered by exam, sorted ascending, no review/_id/user_id; GET one has full review; DELETE then 404; unknown id 404; second user (temp TEST_ session) gets 404 on GET/DELETE and does not see the item in its list; 401 without auth on all 4; 422 for bad exam/skill/detail>80; 413 for review >300KB). Frontend /history: empty state on TOEFL with link /practice?mode=exam; 6 seeded IELTS items show 5 trend cards (reading 7.0, +1.5 since first), the chart, and the list. The reading review marks Q1 red and Q2 green (gap 'accept' alternative counted as correct). It also shows the passage toggle, evidence and the en+km explanation. Listening, writing (answer + writing-feedback) and speaking (transcript + ExamFeedback) reviews render. The full mock review has 4 enabled section buttons and opens the writing section review. Back button and delete (confirm dialog) work, and the trend updates after delete. Real exam mode reading (1 AI generation): submit showed the toast 'Saved to your mock test history', and the item appeared at the top of /history with an 8-question review. Training mode not saving was checked in code only (each Set calls saveHistory only when examMode), because the AI budget allowed one generation. /guide: all 7 tabs render English+Khmer content. Speaking question types: IELTS 3, TOEFL 2, Duolingo 2. There are 18 phrase play buttons and playback starts. Links go to /practice?skill=speaking and /history. Nav: the 'Exam & more' menu has Score History and Study Guide, and both navigate. practice-history-link and practice-guide-link work. Mobile 390: the guide page does not overflow, and the tab-more menu has the history and guide links. No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ScoreChart", "issue": "The 'line chart' shows only separate dots, not lines. Each row holds only one skill key, so a Line never has two adjacent points, and connectNulls does not join them across missing keys. Verified with reading at attempt 1 (5.5) and attempt 6 (7.0): no line between them, so the 'growth' trend is not visible. Fix: give each skill its own x positions (fill other skills' keys with null explicitly, which may still need connectNulls), or better, use a per-skill series or carry the last value forward.", "selector": "[data-testid=history-chart]", "priority": "MEDIUM"},
+      {"component": "Review QuestionsReview", "issue": "For MCQ where q.answer is a letter (e.g. 'B'), the review shows 'Correct: B' while 'Your answer' shows the option text ('Cats'). Map the letter to the option text, as isCorrect already does.", "selector": "[data-testid^=review-q-]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "History list/review", "issues": ["Speaking detail says '1 answers'. Use the singular form when there is one answer.", "The review crashes if the review payload is missing passage/script/questions (r.passage.split / r.script.map have no guards). This cannot happen now, but optional chaining would make it safer."]},
+      {"screen": "History/Guide", "issues": ["The exam choice is shared through localStorage. Picking Duolingo on /guide then opening /history shows Duolingo history, which can look empty. This is fine but worth knowing."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_history_api.py", "/app/test_reports/pytest/history.xml", "/app/tests/seed_history_ui.py"],
+  "action_items": [
+    "Fix ScoreChart so each skill's points are connected by a line (the growth line is the main point of the feature)",
+    "Show the option text instead of the letter for 'Correct:' in the history review"
+  ],
+  "critical_code_review_comments": [
+    "ScoreChart rows: {n, date, [skill]: score}. A single key per row means no connected lines. Restructure the data.",
+    "History.remove: the catch shows a toast but still calls load(). That is fine. There is no optimistic UI.",
+    "History list is capped at 500 with no pagination. That is acceptable for now.",
+    "MockTest saves 'full' with overallOf(scores). Section items share mock_id, so the review links them correctly."
+  ],
+  "updated_files": ["/app/backend/tests/test_history_api.py", "/app/tests/seed_history_ui.py"],
+  "success_rate": {"backend": "100%", "frontend": "92% (chart lines not drawn)"},
+  "seed_data_creation": "Seeded 6 TEST_ IELTS history docs through the API and created 1 real one through the UI. All 7 were deleted afterwards (mock_history was empty before and is empty after). Also deleted the 1 practice_attempt and 1 job made by the UI generation, plus the temporary TEST_user_2 user and session.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Auth: test_session_1. Use /app/tests/seed_history_ui.py to seed history for UI tests, then delete the returned ids. The isolation test in test_history_api.py needs a TEST_session_2 user_sessions doc; it skips if that doc is missing. One AI reading generation was used. Training-mode no-save and MockTest full save were verified by code only."
+}

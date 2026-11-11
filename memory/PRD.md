@@ -35,8 +35,11 @@ Upper-intermediate/advanced English learners (IELTS/TOEFL, university, business)
 
 - Technique Training (/technique): question-type cards per exam with 4 fixed steps (en+km); AI step-by-step drills (one MCQ micro-task per step with feedback). Real exam mode in /practice (timer + navigator + auto-submit, no hints) and mock tests always in exam mode. Desktop nav: main items + "Exam & more" dropdown. Tested iteration_7.
 
+- Mock Test History (/history): every Real exam mode result (reading/listening/writing/speaking) + full mock saved to `mock_history` with full review data (answers, passage/script, feedback); trend cards, recharts growth line per skill, review of past answers, delete. APIs: POST/GET /api/history, GET/DELETE /api/history/{id}. Tested iteration_8 (chart line fix after).
+- Study Guide (/guide): bilingual en/km tabs — study routine, "do I need to memorise words?", reading/listening/writing exam steps, Speaking (step-by-step per question type per exam, phrases to remember with audio, mistakes to avoid), exam day. Tested iteration_8.
+
 ## Backlog
-- P1: Practice history per section; save mock results; IELTS Writing Task 1 (charts)
+- P1: IELTS Writing Task 1 (charts)
 - P1: Exam-style Listening tasks (IELTS note completion, TOEFL lecture questions, DET listen & type); full mock tests; score history chart
 - P1: AI-generated scenes from saved words; YouTube link import of transcript lines
 - P1: London accent (Adele-style) pack; accept contractions (gonna) as correct; more sentences per pattern
