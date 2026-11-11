@@ -3,8 +3,9 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { runJob } from "@/lib/practice";
 import { Techniques, Bi } from "./Techniques";
+import { saveHistory } from "@/lib/history";
 
-const WritingFeedback = ({ r, exam }) => {
+export const WritingFeedback = ({ r, exam }) => {
   const f = (v) => (exam === "ielts" ? Number(v).toFixed(1) : v);
   return (
     <div data-testid="writing-feedback" className="rise space-y-5">
@@ -49,7 +50,7 @@ const WritingFeedback = ({ r, exam }) => {
   );
 };
 
-export const WritingSet = ({ set, exam, onComplete, examMode }) => {
+export const WritingSet = ({ set, exam, onComplete, examMode, mockId }) => {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState(null);
@@ -65,6 +66,8 @@ export const WritingSet = ({ set, exam, onComplete, examMode }) => {
     try {
       const r = await runJob("/practice/writing/grade", { exam, prompt: set.prompt, answer: text, minutes_used: secs / 60 });
       setRes(r);
+      if (examMode) saveHistory({ exam, skill: "writing", score: r.score, detail: `${r.words} words`, title: set.title, mock_id: mockId,
+        review: { prompt: set.prompt, answer: text, minutes_used: Math.round(secs / 60), result: r } });
       onComplete?.({ skill: "writing", score: r.score, detail: `${r.words} words` });
     } catch (e) {
       toast.error(e.message || "Could not grade your writing");

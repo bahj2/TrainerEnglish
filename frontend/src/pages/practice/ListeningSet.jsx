@@ -4,10 +4,11 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { speak, stopAudio } from "@/lib/audio";
 import { Techniques } from "./Techniques";
+import { saveHistory } from "@/lib/history";
 import { Questions } from "./Questions";
 import { Highlighted, scrollToMark } from "./ReadingSet";
 
-export const ListeningSet = ({ set, exam, onComplete, examMode }) => {
+export const ListeningSet = ({ set, exam, onComplete, examMode, mockId }) => {
   const accent = exam === "ielts" ? "uk" : "us";
   const [line, setLine] = useState(-1);
   const [plays, setPlays] = useState(0);
@@ -26,7 +27,7 @@ export const ListeningSet = ({ set, exam, onComplete, examMode }) => {
     }
     if (run.current === id) setLine(-1);
   };
-  const submit = async (correct, total) => {
+  const submit = async (correct, total, answers) => {
     setDone(true);
     let score = null;
     try {
@@ -34,6 +35,8 @@ export const ListeningSet = ({ set, exam, onComplete, examMode }) => {
     } catch {
       toast.error("Could not save your result.");
     }
+    if (examMode) saveHistory({ exam, skill: "listening", score, detail: `${correct}/${total}`, title: set.title, mock_id: mockId,
+      review: { context: set.context, script: set.script, questions: set.questions, answers } });
     onComplete?.({ skill: "listening", score, detail: `${correct}/${total}` });
   };
   const limit = exam === "ielts" ? 1 : 2;

@@ -54,7 +54,7 @@ export const Questions = ({ questions, onSubmit, onLocate, examMode = false, dea
   const [answers, setAnswers] = useState({});
   const [checked, setChecked] = useState(false);
   const score = questions.filter((q) => isCorrect(q, answers[q.id])).length;
-  const submit = () => { if (checked) return; setChecked(true); onSubmit(score, questions.length); };
+  const submit = () => { if (checked) return; setChecked(true); onSubmit(score, questions.length, answers); };
   const [left, setLeft] = useState(deadline ? Math.round((deadline - Date.now()) / 1000) : null);
   useEffect(() => {
     if (!deadline || checked) return;

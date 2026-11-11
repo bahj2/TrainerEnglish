@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { saveHistory, newMockId } from "@/lib/history";
 import { ArrowRight, Trophy } from "lucide-react";
 import { Link } from "react-router-dom";
 import { PracticeRunner } from "./PracticeRunner";
@@ -17,7 +18,15 @@ export const MockTest = ({ exam, onExit }) => {
   const [step, setStep] = useState(0);
   const [scores, setScores] = useState({});
   const [sectionDone, setSectionDone] = useState(false);
+  const [mockId] = useState(newMockId);
+  const saved = useRef(false);
   const skill = ORDER[step];
+  useEffect(() => {
+    if (step < ORDER.length || saved.current) return;
+    saved.current = true;
+    saveHistory({ exam, skill: "full", score: overallOf(exam, scores), detail: "4 sections", title: `Full ${exam.toUpperCase()} mock test`, mock_id: mockId,
+      review: { sections: ORDER.map((k) => ({ skill: k, score: scores[k]?.score ?? null, detail: scores[k]?.detail || "" })) } });
+  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
   const fmt = (v) => (v === null || v === undefined ? "—" : exam === "ielts" ? Number(v).toFixed(1) : v);
 
   if (step >= ORDER.length) {
@@ -33,6 +42,7 @@ export const MockTest = ({ exam, onExit }) => {
         </div>
         <p lang="km" className="mt-6 font-khmer text-sm text-stone-300">មើល "Where to improve next" នៅទំព័រ Exam Prep ដើម្បីដឹងថាត្រូវកែលម្អផ្នែកណាមុន។</p>
         <div className="mt-6 flex flex-wrap gap-3">
+          <Link to="/history" data-testid="mock-history-link" className="rounded-full border border-stone-600 px-6 py-3 font-semibold">See my score history</Link>
           <Link to="/exam" data-testid="mock-exam-link" className="rounded-full bg-primary px-6 py-3 font-semibold">See where to improve</Link>
           <button data-testid="mock-exit-btn" onClick={onExit} className="rounded-full border border-stone-600 px-6 py-3 font-semibold">Back to practice</button>
         </div>
@@ -50,7 +60,7 @@ export const MockTest = ({ exam, onExit }) => {
         ))}
       </div>
       <div className="mt-6">
-        <PracticeRunner key={skill} exam={exam} skill={skill} auto examMode onComplete={(r) => { setScores((s) => ({ ...s, [skill]: r })); setSectionDone(true); }} />
+        <PracticeRunner key={skill} exam={exam} skill={skill} auto examMode mockId={mockId} onComplete={(r) => { setScores((s) => ({ ...s, [skill]: r })); setSectionDone(true); }} />
       </div>
       {skill === "speaking" && !sectionDone && (
         <button data-testid="mock-skip-speaking-btn" onClick={() => { setScores((s) => ({ ...s, speaking: { skill: "speaking", score: null, detail: "skipped" } })); setStep(step + 1); }}

@@ -55,6 +55,8 @@ INDEXES: dict[str, list[IndexModel]] = {
     "exam_attempts": [IndexModel([("user_id", ASCENDING), ("created_at", ASCENDING)], name="user_created")],
     "jobs": [IndexModel([("id", ASCENDING)], name="id", unique=True)],
     "practice_attempts": [IndexModel([("user_id", ASCENDING), ("exam", ASCENDING), ("skill", ASCENDING)], name="user_exam_skill")],
+    "mock_history": [IndexModel([("id", ASCENDING)], name="id", unique=True),
+                     IndexModel([("user_id", ASCENDING), ("exam", ASCENDING), ("created_at", ASCENDING)], name="user_exam_created")],
 }
 
 
@@ -924,6 +926,52 @@ async def _grade(body: WriteIn, user: dict):
     return {"score": sc, "ability": ability, "words": words, "criteria": data.get("criteria", []),
             "improvements": data.get("improvements", []), "corrections": data.get("corrections", []),
             "model_answer": str(data.get("model_answer", ""))}
+
+
+# ---------- mock test history ----------
+class HistoryIn(BaseModel):
+    exam: Literal["ielts", "toefl", "duolingo"]
+    skill: Literal["reading", "listening", "writing", "speaking", "full"]
+    score: Optional[float] = None
+    detail: str = Field(default="", max_length=80)
+    title: str = Field(default="", max_length=200)
+    mock_id: Optional[str] = Field(default=None, max_length=40)
+    review: dict = Field(default_factory=dict)
+
+
+@api.post("/history")
+async def history_save(body: HistoryIn, request: Request):
+    user = await get_user(request)
+    if len(json.dumps(body.review)) > 300_000:
+        raise HTTPException(413, "Review data too large")
+    hid = uuid.uuid4().hex
+    await db.mock_history.insert_one({"id": hid, "user_id": user["user_id"], **body.model_dump(), "created_at": now().isoformat()})
+    return {"id": hid}
+
+
+@api.get("/history")
+async def history_list(request: Request, exam: Literal["ielts", "toefl", "duolingo"] = "ielts"):
+    user = await get_user(request)
+    return await db.mock_history.find({"user_id": user["user_id"], "exam": exam}, {"_id": 0, "user_id": 0, "review": 0}) \
+        .sort("created_at", ASCENDING).to_list(500)
+
+
+@api.get("/history/{hid}")
+async def history_get(hid: str, request: Request):
+    user = await get_user(request)
+    doc = await db.mock_history.find_one({"id": hid, "user_id": user["user_id"]}, {"_id": 0, "user_id": 0})
+    if not doc:
+        raise HTTPException(404, "Result not found")
+    return doc
+
+
+@api.delete("/history/{hid}")
+async def history_delete(hid: str, request: Request):
+    user = await get_user(request)
+    res = await db.mock_history.delete_one({"id": hid, "user_id": user["user_id"]})
+    if not res.deleted_count:
+        raise HTTPException(404, "Result not found")
+    return {"ok": True}
 
 
 # ---------- technique training ----------

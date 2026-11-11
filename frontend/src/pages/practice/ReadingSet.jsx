@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { findEvidence } from "@/lib/practice";
 import { Techniques } from "./Techniques";
+import { saveHistory } from "@/lib/history";
 import { Questions } from "./Questions";
 
 export const Highlighted = ({ text, evidence, testId }) => {
@@ -21,13 +22,13 @@ export const scrollToMark = () => setTimeout(() => document.querySelector(".evid
 
 const READ_MIN = { ielts: 20, toefl: 12, duolingo: 7 };
 
-export const ReadingSet = ({ set, exam, onComplete, examMode }) => {
+export const ReadingSet = ({ set, exam, onComplete, examMode, mockId }) => {
   const [deadline] = useState(() => (examMode ? Date.now() + READ_MIN[exam] * 60000 : null));
   const [evidence, setEvidence] = useState(null);
   const [res, setRes] = useState(null);
   const box = useRef(null);
   const locate = (e) => { setEvidence(e); scrollToMark(); };
-  const submit = async (correct, total) => {
+  const submit = async (correct, total, answers) => {
     let score = null;
     try {
       const { data } = await api.post("/practice/result", { exam, skill: "reading", correct, total });
@@ -36,6 +37,8 @@ export const ReadingSet = ({ set, exam, onComplete, examMode }) => {
     } catch {
       toast.error("Could not save your result.");
     }
+    if (examMode) saveHistory({ exam, skill: "reading", score, detail: `${correct}/${total}`, title: set.title, mock_id: mockId,
+      review: { passage: set.passage, questions: set.questions, answers } });
     onComplete?.({ skill: "reading", score, detail: `${correct}/${total}` });
   };
   return (

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ClipboardCheck } from "lucide-react";
 import { Segment } from "@/components/PracticeSettings";
 import { PracticeRunner } from "./practice/PracticeRunner";
@@ -41,6 +41,8 @@ export default function Practice() {
               <ClipboardCheck size={16} /> Full mock test (4 sections)
             </button>
           )}
+          <Link to="/history" data-testid="practice-history-link" className="rounded-full border border-border bg-white px-5 py-2.5 text-sm font-semibold">My score history</Link>
+          <Link to="/guide" data-testid="practice-guide-link" className="rounded-full border border-border bg-white px-5 py-2.5 text-sm font-semibold">Study guide</Link>
         </div>
       </div>
       {mock ? (

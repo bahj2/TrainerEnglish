@@ -11,7 +11,7 @@ const SETS = { reading: ReadingSet, listening: ListeningSet, writing: WritingSet
 const WAIT = { reading: "~60-90s", listening: "~60s", writing: "~30s", speaking: "~30s" };
 
 // Generates one AI practice set for exam+skill and renders it
-export const PracticeRunner = ({ exam, skill, topic = "", onComplete, auto = false, examMode = false }) => {
+export const PracticeRunner = ({ exam, skill, topic = "", onComplete, auto = false, examMode = false, mockId = null }) => {
   const [set, setSet] = useState(null);
   const [busy, setBusy] = useState(false);
   const [started, setStarted] = useState(false);
@@ -43,7 +43,7 @@ export const PracticeRunner = ({ exam, skill, topic = "", onComplete, auto = fal
           <Loader2 size={16} className="animate-spin" /> Writing an original {skill} set in real exam format… ({WAIT[skill]})
         </p>
       )}
-      {set && <div className="mt-6"><Comp key={`${set.title}-${examMode}`} set={set} exam={exam} onComplete={onComplete} examMode={examMode} /></div>}
+      {set && <div className="mt-6"><Comp key={`${set.title}-${examMode}`} set={set} exam={exam} onComplete={onComplete} examMode={examMode} mockId={mockId} /></div>}
     </div>
   );
 };
