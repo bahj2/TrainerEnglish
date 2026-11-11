@@ -7,7 +7,7 @@ import { Segment, ACCENTS } from "@/components/PracticeSettings";
 import { StressPattern } from "./WordPage";
 
 const PhraseBack = ({ w, accent }) => (
-  <div className="flip-face flip-back absolute inset-0 flex flex-col justify-center overflow-y-auto rounded-3xl border border-border bg-white p-8">
+  <div className="flip-face flip-back absolute inset-0 flex flex-col justify-start overflow-y-auto rounded-3xl sm:justify-center border border-border bg-white p-8">
     <div className="flex items-center gap-3">
       <p className="font-serif text-4xl font-medium">{w.phrase}</p>
       <PlayButton text={w.phrase} accent={accent} size="sm" variant="outline" testId="review-back-play-btn" />
@@ -52,8 +52,11 @@ export default function Review() {
         {header}
         <div data-testid="review-empty" className="rise mt-10 rounded-3xl border border-border bg-white p-10 text-center">
           <p className="font-serif text-3xl">{cards.length ? `All ${cards.length} reviewed. Nicely done.` : "Nothing due right now."}</p>
-          <p className="mt-3 text-muted-foreground">Saved words come back after 1, 3, 7, 14 and 30 days.</p>
-          <Link to="/library" data-testid="review-library-link" className="mt-6 inline-block rounded-full bg-primary px-6 py-3 font-semibold text-primary-foreground">Find more words</Link>
+          <p className="mt-3 text-muted-foreground">Saved words and notebook phrases come back after 1, 3, 7, 14 and 30 days.</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link to="/library" data-testid="review-library-link" className="rounded-full bg-primary px-6 py-3 font-semibold text-primary-foreground">Find more words</Link>
+            <Link to="/notebook" data-testid="review-notebook-link" className="rounded-full border border-border bg-white px-6 py-3 font-semibold">Add phrases from a film</Link>
+          </div>
         </div>
       </div>
     );
@@ -80,7 +83,7 @@ export default function Review() {
       </div>
 
       <div className="flip-card mt-8">
-        <div className={`flip-inner relative min-h-[360px] ${flipped ? "flipped" : ""}`}>
+        <div className={`flip-inner relative min-h-[480px] sm:min-h-[380px] ${flipped ? "flipped" : ""}`}>
           <div className="flip-face absolute inset-0 flex flex-col items-center justify-center rounded-3xl border border-border bg-white p-8 text-center">
             <PlayButton key={w.id} text={label} accent={accent} size="lg" testId="review-play-btn" />
             {isPhrase && <p className="mt-6 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground">{w.type} · from {w.source || "my notebook"}</p>}

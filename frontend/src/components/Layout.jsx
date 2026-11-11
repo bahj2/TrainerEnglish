@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
 import { Home, BookOpen, Headphones, AudioLines, Layers, Gauge, Clapperboard, NotebookPen, MoreHorizontal } from "lucide-react";
 import { VoiceSettings } from "./VoiceSettings";
@@ -19,8 +19,16 @@ const MoreTab = () => {
   const { pathname } = useLocation();
   const items = NAV.filter((n) => n.more);
   const active = items.some((n) => pathname.startsWith(n.to));
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e) => { if (e.type === "keydown" ? e.key === "Escape" : !ref.current?.contains(e.target)) setOpen(false); };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", close); };
+  }, [open]);
   return (
-    <div className="relative flex flex-1">
+    <div ref={ref} className="relative flex flex-1">
       <button data-testid="tab-more-btn" onClick={() => setOpen(!open)} className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold ${active ? "text-primary" : "text-muted-foreground"}`}>
         <MoreHorizontal size={20} /> More
       </button>

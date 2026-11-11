@@ -1,0 +1,39 @@
+{
+  "summary": "Iteration 4: tested the Movie Notebook feature, backend and frontend. Backend: 7/7 pytest tests pass (tests/test_notebook_api.py). Covered: 401 without auth; 422 for text under 20 or over 6000 chars, a bad type, or an empty phrase; one live Claude extraction (all fields present, type in the allowed set, saved flag true for the existing 'put up with'); save with case/whitespace dedupe returning the same id; list newest-first with no _id or user_id; delete, then 404 on a second delete; a saved phrase appears in /review/due with kind=phrase; rating 'good' from step 0 gives interval_days 3 and removes the card from due; invalid rating 422, unknown id 404; library word review still works (kind=word, good = 3 days); dashboard notebook_count +1 and due +2 (word + phrase). Frontend: all requested flows work. Checked: the desktop nav-notebook-link at 1920; the shortcut-notebook count; the sample button; the extract button (disabled when empty, shows busy label) returning 3 results ('put up with' already Saved, figure out, fall apart); Save changes the button to Saved, shows a toast and raises the count from 1 to 2; the saved list with delete (toast, count drops, persists after reload); the breakdown toggle opens LineStudy with an AI analysis. Review: a mixed deck (1 word + 2 phrases). The phrase front shows the phrase; reveal shows meaning_en, Khmer, formal and the sentence; ratings advance to the empty state. At 390px and 800px: the bottom bar shows 5 tabs + More, and the More menu navigates to Fast Speech, Scenes and Notebook and closes after each. No horizontal overflow, no page errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/notebook", "issue": "Dedupe uses find_one followed by insert_one. Two concurrent saves of the same phrase will hit the unique index (user_phrase) and return a 500 DuplicateKeyError. Catch DuplicateKeyError and return the existing doc."},
+      {"endpoint": "POST /api/notebook/extract -> POST /api/notebook", "issue": "The extract output is not limited to the NoteIn max lengths (formal 120, meaning_en 300, sentence 400, level 2). A long AI field makes the later Save fail with 422 ('Could not save'). Truncate in extract or relax the limits."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Layout MoreTab", "issue": "The More menu does not close on an outside click or Escape; it only closes by pressing More again or choosing an item.", "selector": "[data-testid='tab-more-menu']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Notebook saved grid (lg 2 columns)", "issues": ["Opening 'Break down this line' on one card stretches the card next to it to the same height, leaving a large empty white area. Add items-start to the grid."]},
+      {"screen": "Review empty state", "issues": ["The copy still says 'Saved words come back…' and the only link is 'Find more words' (Library). Mention phrases or add a Notebook link now that phrases are mixed in."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_notebook_api.py", "/app/test_reports/pytest/pytest_notebook.xml"],
+  "action_items": [
+    "Optional: catch DuplicateKeyError in POST /api/notebook and return the existing doc.",
+    "Optional: clamp extracted field lengths to the NoteIn limits so Save never returns 422.",
+    "Optional: close the More menu on an outside click or Escape.",
+    "Optional: add items-start to the saved notebook grid, and update the Review empty-state copy for phrases."
+  ],
+  "critical_code_review_comments": [
+    "Review.jsx: GET /review/due has no .catch, so a failure leaves the page on 'Loading…' forever. rate() has no try/catch, so a failed POST gives no feedback.",
+    "Notebook.jsx remove(): there is no try/catch around api.delete, so a failed delete gives an unhandled rejection and no error toast.",
+    "server.py review_due: word cards come first and phrase cards after (two sorted lists joined). They are not interleaved by due date. This is acceptable but not truly 'mixed'.",
+    "The Extractor marks an item as saved by matching on phrase (x.phrase === it.phrase). This is fine, but duplicate phrases in one AI result would both flip."
+  ],
+  "updated_files": ["/app/backend/tests/test_notebook_api.py"],
+  "success_rate": {"backend": "100% (7/7)", "frontend": "97%"},
+  "seed_data_creation": "Two live AI extractions were used (one in pytest, one in the UI), plus one LineStudy analysis that is now cached in line_analysis. All TEST_ notebook items, the 'figure out' item, and the saved words (esoteric plus words[0]) were deleted. The pre-existing 'put up with' notebook item (created by the main agent, id 6618e8da…) was rated during the UI review. I then restored it to step 0 and its original due date, and left it in place. It was not created by me, so I did not delete it, despite the request to clean.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Auth: Bearer or cookie test_session_1. test-user-1 has 1 pre-existing notebook item ('put up with'). Run: pytest tests/test_notebook_api.py (it makes 1 live Claude call, about 15s). Extraction of the sample returns about 3 items."
+}

@@ -27,6 +27,8 @@ Upper-intermediate/advanced English learners (IELTS/TOEFL, university, business)
 
 - Scene Study (/scenes): 4 original dialogue scenes (2 US, 2 UK, two speaker voices), watch whole scene, per-line AI breakdown (Claude: thought groups, stressed words, sounds-like, English+Khmer notes, intonation, cached), back-chaining, dictation, shadowing; 'Study your own line' for any pasted sentence. Tested iteration_3; stressed-word parsing fixed.
 
+- Movie Notebook (/notebook): paste subtitles/transcript (<=6000 chars) -> Claude extracts up to 12 phrasal verbs/idioms/expressions/words with English + Khmer meanings, formal equivalent, original sentence, sounds-like; save to spaced Review (mixed with words); line breakdown per sentence. Mobile "More" tab (Fast Speech, Scenes, Notebook). Tested iteration_4.
+
 ## Backlog
 - P1: AI-generated scenes from saved words; YouTube link import of transcript lines
 - P1: London accent (Adele-style) pack; accept contractions (gonna) as correct; more sentences per pattern

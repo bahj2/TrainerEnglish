@@ -113,7 +113,7 @@ export default function Notebook() {
           )}
         </div>
         {saved && saved.length === 0 && <p data-testid="notebook-empty" className="mt-4 text-muted-foreground">Nothing saved yet. Paste a scene above to start.</p>}
-        <div className="mt-6 grid gap-4 lg:grid-cols-2">
+        <div className="mt-6 grid items-start gap-4 lg:grid-cols-2">
           {(saved || []).map((it, i) => <PhraseCard key={it.id} idx={`saved-${i}`} it={it} accent={accent} onDelete={remove} />)}
         </div>
       </section>

@@ -19,6 +19,7 @@ from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Upload
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field
 from pymongo import ASCENDING, IndexModel
+from pymongo.errors import DuplicateKeyError
 from starlette.middleware.cors import CORSMiddleware
 
 from emergentintegrations.llm.openai import OpenAITextToSpeech, OpenAISpeechToText
@@ -451,14 +452,14 @@ async def notebook_extract(body: ExtractIn, request: Request):
         for it in data["items"][:12]:
             t = str(it.get("type", "word")).lower()
             items.append({
-                "phrase": str(it["phrase"]).strip(),
+                "phrase": str(it["phrase"]).strip()[:120],
                 "type": t if t in NB_TYPES else "expression",
                 "level": str(it.get("level", "C1"))[:2],
-                "meaning_en": str(it.get("meaning_en", "")),
-                "meaning_km": str(it.get("meaning_km", "")),
-                "formal": str(it.get("formal", "") or ""),
-                "sentence": str(it.get("sentence", "")),
-                "sounds_like": str(it.get("sounds_like", "")),
+                "meaning_en": str(it.get("meaning_en", ""))[:300],
+                "meaning_km": str(it.get("meaning_km", ""))[:600],
+                "formal": str(it.get("formal", "") or "")[:120],
+                "sentence": str(it.get("sentence", ""))[:400],
+                "sounds_like": str(it.get("sounds_like", ""))[:200],
             })
     except Exception as e:
         logging.exception("notebook extract failed")
@@ -490,7 +491,10 @@ async def notebook_save(body: NoteIn, request: Request):
         return existing
     doc = {**body.model_dump(), "id": uuid.uuid4().hex, "kind": "phrase", "phrase_key": key,
            "user_id": user["user_id"], "step": 0, "due": now().isoformat(), "created_at": now().isoformat()}
-    await db.notebook.insert_one(doc)
+    try:
+        await db.notebook.insert_one(doc)
+    except DuplicateKeyError:
+        return await db.notebook.find_one({"user_id": user["user_id"], "phrase_key": key}, {"_id": 0, "user_id": 0})
     doc.pop("_id", None)
     doc.pop("user_id")
     return doc
