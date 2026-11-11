@@ -26,6 +26,7 @@ from emergentintegrations.llm.chat import LlmChat, UserMessage
 
 from words import WORDS, WORD_MAP, THEMES
 from connected import PATTERNS, PATTERN_MAP
+from scenes import SCENES, SCENE_MAP
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -43,6 +44,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     "tts_cache": [IndexModel([("key", ASCENDING)], name="key", unique=True)],
     "coach": [IndexModel([("user_id", ASCENDING), ("word_id", ASCENDING)], name="user_word", unique=True)],
     "connected_progress": [IndexModel([("user_id", ASCENDING), ("pattern_id", ASCENDING)], name="user_pattern", unique=True)],
+    "line_analysis": [IndexModel([("key", ASCENDING)], name="key", unique=True)],
 }
 
 
@@ -59,6 +61,7 @@ api = APIRouter(prefix="/api")
 
 INTERVALS = [1, 3, 7, 14, 30]
 VOICES = {"us": "nova", "uk": "fable"}
+SPEAKER_VOICES = {("us", "b"): "onyx", ("uk", "b"): "sage"}
 SPEEDS = {"slow": 0.75, "normal": 1.0, "fast": 1.25, "xfast": 1.5}
 LADDER = ["slow", "normal", "xfast"]
 
@@ -260,9 +263,9 @@ async def coach(word_id: str, request: Request):
 
 # ---------- audio ----------
 @api.get("/tts")
-async def tts(request: Request, text: str = Query(..., max_length=600), accent: str = "us", speed: str = "normal"):
+async def tts(request: Request, text: str = Query(..., max_length=600), accent: str = "us", speed: str = "normal", speaker: str = "a"):
     await get_user(request)
-    voice = VOICES.get(accent, "nova")
+    voice = SPEAKER_VOICES.get((accent, speaker)) or VOICES.get(accent, "nova")
     spd = SPEEDS.get(speed, 1.0)
     key = hashlib.sha1(f"{text}|{voice}|{spd}".encode()).hexdigest()
     cached = await db.tts_cache.find_one({"key": key}, {"_id": 0, "audio": 1})
@@ -440,6 +443,73 @@ async def connected_round(pattern_id: str, body: RoundIn, request: Request):
                                                         "updated_at": now().isoformat()}}, upsert=True)
     await mark_activity(user["user_id"])
     return {"level": level, "unlocked": unlocked, "best": best}
+
+
+# ---------- scene study ----------
+@api.get("/scenes")
+async def scenes_list(request: Request):
+    await get_user(request)
+    return [{k: s[k] for k in ("id", "title", "setting", "accent")} | {"line_count": len(s["lines"])} for s in SCENES]
+
+
+@api.get("/scenes/{scene_id}")
+async def scene_get(scene_id: str, request: Request):
+    await get_user(request)
+    s = SCENE_MAP.get(scene_id)
+    if not s:
+        raise HTTPException(404, "Scene not found")
+    return s
+
+
+ANALYSIS_SYS = (
+    "You are an American/British pronunciation coach who analyses movie dialogue line by line "
+    "(like 'Learn English with Movies' lessons) for Khmer-speaking C1 learners. "
+    "Split the line into thought groups: the natural chunks a native speaker says in one breath (2-8 words). "
+    "Joining every group's text with spaces must reproduce the line exactly, same words and punctuation. "
+    "For each group give: text; sounds_like (casual respelling of fast natural speech, e.g. 'whaddaya want frm me'); "
+    "stressed (the 1-2 words in the group that carry the most stress, copied exactly as written); "
+    "notes (1-3 short notes on reductions, schwa, linking, flap/stop/dropped T or D, dropped H, contractions); "
+    "each note is {\"en\": short English, \"km\": natural Khmer translation}. "
+    "Also give intonation: one note {en, km} about the pitch/energy of the whole line. "
+    "Reply ONLY with JSON: {\"groups\": [{\"text\",\"sounds_like\",\"stressed\",\"notes\"}], \"intonation\": {\"en\",\"km\"}}."
+)
+
+
+class AnalyzeIn(BaseModel):
+    text: str = Field(min_length=2, max_length=400)
+    accent: Literal["us", "uk"] = "us"
+
+
+@api.post("/analyze-line")
+async def analyze_line(body: AnalyzeIn, request: Request):
+    user = await get_user(request)
+    text = " ".join(body.text.split())
+    key = hashlib.sha1(f"{text}|{body.accent}".encode()).hexdigest()
+    cached = await db.line_analysis.find_one({"key": key}, {"_id": 0, "analysis": 1})
+    if cached:
+        return cached["analysis"]
+    accent = "American" if body.accent == "us" else "British (southern England)"
+    chat = LlmChat(api_key=LLM_KEY, session_id=f"line-{uuid.uuid4().hex}", system_message=ANALYSIS_SYS) \
+        .with_model("anthropic", "claude-sonnet-5-5")
+    try:
+        raw = await chat.send_message(UserMessage(text=f"Accent: {accent}\nLine: {text}"))
+        data = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
+        def as_list(v):
+            return [v] if isinstance(v, str) else list(v or [])
+        groups = [{"text": str(g["text"]), "sounds_like": str(g.get("sounds_like", "")),
+                   "stressed": [str(x) for x in as_list(g.get("stressed"))],
+                   "notes": [{"en": str(n.get("en", "")), "km": str(n.get("km", ""))} for n in as_list(g.get("notes"))
+                             if isinstance(n, dict)]}
+                  for g in data["groups"]]
+        intonation = data.get("intonation") or {}
+        analysis = {"text": text, "groups": groups,
+                    "intonation": {"en": str(intonation.get("en", "")), "km": str(intonation.get("km", ""))}}
+    except Exception as e:
+        logging.exception("analysis failed")
+        raise HTTPException(502, f"Line analysis unavailable: {e}")
+    await db.line_analysis.update_one({"key": key}, {"$set": {"key": key, "analysis": analysis}}, upsert=True)
+    await mark_activity(user["user_id"])
+    return analysis
 
 
 # ---------- dashboard ----------

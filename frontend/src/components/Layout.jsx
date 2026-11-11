@@ -1,5 +1,5 @@
 import { NavLink, Outlet, Link } from "react-router-dom";
-import { Home, BookOpen, Headphones, AudioLines, Layers, Gauge } from "lucide-react";
+import { Home, BookOpen, Headphones, AudioLines, Layers, Gauge, Clapperboard } from "lucide-react";
 import { VoiceSettings } from "./VoiceSettings";
 
 const NAV = [
@@ -7,6 +7,7 @@ const NAV = [
   { to: "/library", label: "Library", icon: BookOpen, id: "library" },
   { to: "/listening", label: "Listening", icon: Headphones, id: "listening" },
   { to: "/connected", label: "Fast Speech", icon: Gauge, id: "connected", desktopOnly: true },
+  { to: "/scenes", label: "Scenes", icon: Clapperboard, id: "scenes", desktopOnly: true },
   { to: "/accent", label: "Accent Lab", icon: AudioLines, id: "accent" },
   { to: "/review", label: "Review", icon: Layers, id: "review" },
 ];

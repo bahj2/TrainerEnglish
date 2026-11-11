@@ -44,14 +44,14 @@ function deviceSpeak(text, accent, speed) {
   });
 }
 
-export async function speak(text, accent = "us", speed = "normal") {
+export async function speak(text, accent = "us", speed = "normal", speaker = "a") {
   stopAudio();
   if (getVoiceMode() === "ai") {
-    const key = `${text}|${accent}|${speed}`;
+    const key = `${text}|${accent}|${speed}|${speaker}`;
     try {
       let url = cache.get(key);
       if (!url) {
-        const q = new URLSearchParams({ text, accent, speed });
+        const q = new URLSearchParams({ text, accent, speed, speaker });
         const r = await fetch(`${API}/tts?${q}`, { credentials: "include" });
         if (!r.ok) throw new Error("tts");
         url = URL.createObjectURL(await r.blob());

@@ -9,7 +9,7 @@ const SIZES = {
 };
 const ICON = { lg: 30, md: 20, sm: 15 };
 
-export const PlayButton = ({ text, accent = "us", speed = "normal", size = "md", testId, label, variant = "solid" }) => {
+export const PlayButton = ({ text, accent = "us", speed = "normal", speaker = "a", size = "md", testId, label, variant = "solid" }) => {
   const [state, setState] = useState("idle");
 
   const onClick = async () => {
@@ -21,7 +21,7 @@ export const PlayButton = ({ text, accent = "us", speed = "normal", size = "md",
     setState("loading");
     const t = setTimeout(() => setState((s) => (s === "loading" ? "playing" : s)), 350);
     try {
-      await speak(text, accent, speed);
+      await speak(text, accent, speed, speaker);
     } finally {
       clearTimeout(t);
       setState("idle");
