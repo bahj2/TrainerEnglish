@@ -25,7 +25,10 @@ Upper-intermediate/advanced English learners (IELTS/TOEFL, university, business)
 - Tested: iteration_1 100% backend & frontend
 - Fast Speech / Connected Speech (/connected): 6 patterns (linking, swallowed T, gonna/wanna, weak forms, dropped H, D+you=J) with English + Khmer rules; speed ladder 0.75x→1x→1.5x; type-what-you-hear with 'sounds like' feedback; 90% round unlocks next speed; progress per user; dashboard mastered count. Tested iteration_2.
 
+- Scene Study (/scenes): 4 original dialogue scenes (2 US, 2 UK, two speaker voices), watch whole scene, per-line AI breakdown (Claude: thought groups, stressed words, sounds-like, English+Khmer notes, intonation, cached), back-chaining, dictation, shadowing; 'Study your own line' for any pasted sentence. Tested iteration_3; stressed-word parsing fixed.
+
 ## Backlog
+- P1: AI-generated scenes from saved words; YouTube link import of transcript lines
 - P1: London accent (Adele-style) pack; accept contractions (gonna) as correct; more sentences per pattern
 - P1: Dedicated British voice provider (ElevenLabs); progress charts; daily goal & reminder emails; add own words
 - P2: More accents, larger word bank, mini listening passages, teacher/class mode

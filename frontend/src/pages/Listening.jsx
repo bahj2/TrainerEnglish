@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Check, X, RotateCcw, Gauge } from "lucide-react";
+import { ArrowRight, Check, X, RotateCcw, Gauge, Clapperboard } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { compareWords } from "@/lib/text";
@@ -130,6 +130,11 @@ export default function Listening() {
       <Link to="/connected" data-testid="listening-connected-link" className="mt-6 flex max-w-2xl items-center gap-4 rounded-2xl border border-primary/30 bg-accent p-4 transition-colors hover:bg-[#fbe6dc]">
         <Gauge className="shrink-0 text-primary" />
         <span className="flex-1 text-sm"><b>Struggle with fast speech?</b> Train connected speech with a speed ladder up to 1.5x.</span>
+        <ArrowRight size={17} className="text-primary" />
+      </Link>
+      <Link to="/scenes" data-testid="listening-scenes-link" className="mt-3 flex max-w-2xl items-center gap-4 rounded-2xl border border-border bg-white p-4 transition-colors hover:bg-muted">
+        <Clapperboard className="shrink-0 text-primary" />
+        <span className="flex-1 text-sm"><b>Long sentences?</b> Study real conversations line by line, with stress, reductions and back-chaining.</span>
         <ArrowRight size={17} className="text-primary" />
       </Link>
 

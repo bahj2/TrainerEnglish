@@ -1,0 +1,39 @@
+{
+  "summary": "Iteration 3: tested the Scene Study feature, backend and frontend. Backend: 13/14 pytest tests pass. Scenes list and detail, the 404, auth (401), validation (422), cache speed (<3s, whitespace-normalized key) and the speaker b voices (us=onyx, uk=sage) all work. One real bug in analyze-line: the AI sometimes returns 'stressed' as one comma-joined string, which is stored as a single item ['left, place'], so the UI highlights no words in that group. Frontend: all requested flows work. Checked: the nav and dashboard entry points, 4 scene cards, scene title/accent/speed (the UK scene defaults to British), hide-text blur, Watch the scene toggling Stop and highlighting the current line, line toggle with loading then result, groups with play buttons, sounds-like and Khmer notes, intonation, back-chain toggle and highlight, the Type it check (89% feedback), the Say it mic, and Study your own line (British, about 22s, 4 groups). No page errors. Regression: /dashboard, /connected and /listening load. Mobile (390px) has no horizontal overflow.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/analyze-line", "issue": "'stressed' is not normalized into separate words. The LLM sometimes returns a string like 'left, place'. as_list() wraps it as ['left, place'] (one item), so the frontend clean() turns it into 'leftplace' and nothing in that group is highlighted. Reproduced with the-visit line 1 (US): the group 'left it at our place' has stressed=['left, place']. This bad value is now cached in db.line_analysis. Fix: split string items on commas/whitespace (e.g. re.split(r'[,\\s]+')), drop words that are not in the group text, and clear or overwrite the bad cache entry (key = sha1 of text|accent)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Analysis GroupText", "issue": "Stressed words do not highlight when the backend sends a comma-joined stressed item (see the backend issue). Optionally make the frontend more robust by splitting each stressed entry on /[,\\s]+/ before clean().", "selector": "[data-testid='analysis-groups'] span.font-semibold", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Analysis groups", "issues": ["The underline on a stressed word extends over the trailing space ('say_'), because the space is inside the styled span. Render the space outside the span."]},
+      {"screen": "Mobile bottom nav", "issues": ["The bottom tab bar (Home, Library, Listening, Accent Lab, Review) has no Scenes entry. On mobile, Scenes is reachable only through the dashboard shortcut. Fast Speech is missing from the bar too."]},
+      {"screen": "Analysis sounds_like", "issues": ["The sounds_like style is inconsistent between lines: the US line gives lowercase respelling ('lef di dar place'), the UK line gives CAPS stress plus IPA schwa ('bət yuv GOT-ə'). Consider pinning one format in the prompt."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_scenes_api.py", "/app/test_reports/pytest/pytest_scenes.xml"],
+  "action_items": [
+    "Normalize 'stressed' in /api/analyze-line: split comma or space-joined strings into separate words and keep only words found in the group text. Then delete or overwrite the cached bad entry for 'My mom wanted me to drop this off. She said you left it at our place last weekend.'|us.",
+    "Optional: also split stressed entries on the frontend in Analysis.jsx GroupText.",
+    "Minor: keep the trailing space out of the underlined span; add Scenes to the mobile bottom nav."
+  ],
+  "critical_code_review_comments": [
+    "server.py analyze_line: the system prompt says groups must join back to the line exactly, but this is never validated. A mismatch is cached forever. Consider checking the joined text against the line and retrying or falling back.",
+    "server.py analyze_line: a malformed AI result is cached globally by text+accent with no way to regenerate it.",
+    "SceneView PlayScene / BackChain: playback is not stopped on unmount. If you press Back during 'Watch the scene', audio keeps playing (no useEffect cleanup calling stopAudio).",
+    "SceneView: there is no error state if GET /scenes/{id} fails; it stays on 'Loading…' forever.",
+    "Model string 'claude-sonnet-5-5' works through LiteLLM (verified by a successful live analysis)."
+  ],
+  "updated_files": ["/app/backend/tests/test_scenes_api.py"],
+  "success_rate": {"backend": "93% (13/14)", "frontend": "95%"},
+  "seed_data_creation": "No users or records created. 2 new AI analyses were cached in line_analysis: the-visit line 1 (us), and 'Honestly, I wasn't gonna say anything, but you've gotta stop leaving your dishes in the sink.' (uk). TTS cache entries were also added.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Auth: cookie or Bearer test_session_1. Run pytest without -p no:xdist (pytest.ini uses xdist). The test_scenes_api.py test 'test_analyze_and_cache' will keep failing until the stressed normalization is fixed AND the cached entry for the-visit line 1 (us) is regenerated. Recheck the stressed highlighting on the-visit line 1 group 3."
+}

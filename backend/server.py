@@ -466,8 +466,9 @@ ANALYSIS_SYS = (
     "(like 'Learn English with Movies' lessons) for Khmer-speaking C1 learners. "
     "Split the line into thought groups: the natural chunks a native speaker says in one breath (2-8 words). "
     "Joining every group's text with spaces must reproduce the line exactly, same words and punctuation. "
-    "For each group give: text; sounds_like (casual respelling of fast natural speech, e.g. 'whaddaya want frm me'); "
-    "stressed (the 1-2 words in the group that carry the most stress, copied exactly as written); "
+    "For each group give: text; sounds_like (casual respelling of fast natural speech in plain lowercase letters, "
+    "no IPA symbols, with the stressed syllable in CAPITALS, e.g. 'whaddaya WANT frm me'); "
+    "stressed (a JSON array of the 1-2 single words in the group that carry the most stress, copied exactly as written); "
     "notes (1-3 short notes on reductions, schwa, linking, flap/stop/dropped T or D, dropped H, contractions); "
     "each note is {\"en\": short English, \"km\": natural Khmer translation}. "
     "Also give intonation: one note {en, km} about the pitch/energy of the whole line. "
@@ -496,8 +497,13 @@ async def analyze_line(body: AnalyzeIn, request: Request):
         data = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
         def as_list(v):
             return [v] if isinstance(v, str) else list(v or [])
+
+        def stressed_words(v, group_text):
+            words = [w for item in as_list(v) for w in re.split(r"[,\s]+", str(item)) if w]
+            present = set(norm_words(group_text))
+            return [w for w in words if norm_words(w) and norm_words(w)[0] in present]
         groups = [{"text": str(g["text"]), "sounds_like": str(g.get("sounds_like", "")),
-                   "stressed": [str(x) for x in as_list(g.get("stressed"))],
+                   "stressed": stressed_words(g.get("stressed"), str(g["text"])),
                    "notes": [{"en": str(n.get("en", "")), "km": str(n.get("km", ""))} for n in as_list(g.get("notes"))
                              if isinstance(n, dict)]}
                   for g in data["groups"]]

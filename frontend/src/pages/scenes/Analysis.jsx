@@ -7,10 +7,10 @@ import { BackChain } from "./BackChain";
 const clean = (w) => w.toLowerCase().replace(/[^a-z0-9']/g, "");
 
 const GroupText = ({ text, stressed }) => {
-  const set = new Set(stressed.map(clean));
+  const set = new Set(stressed.flatMap((s) => s.split(/[,\s]+/)).map(clean));
   return text.split(/\s+/).map((w, i) => (
-    <span key={i} className={set.has(clean(w)) ? "font-semibold text-primary underline decoration-primary/40 decoration-2 underline-offset-4" : ""}>
-      {w}{" "}
+    <span key={i}>
+      <span className={set.has(clean(w)) ? "font-semibold text-primary underline decoration-primary/40 decoration-2 underline-offset-4" : ""}>{w}</span>{" "}
     </span>
   ));
 };
