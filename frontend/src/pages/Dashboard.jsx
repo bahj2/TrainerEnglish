@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Flame, Bookmark, Ear, Mic, Headphones, AudioLines } from "lucide-react";
+import { ArrowRight, Flame, Bookmark, Ear, Mic, Headphones, AudioLines, Gauge } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -67,6 +67,7 @@ export default function Dashboard() {
         <div className="grid gap-4">
           <Shortcut to="/listening" icon={Headphones} title="Listening drill" text="Type what you hear, or fill the gap." testId="shortcut-listening" />
           <Shortcut to="/accent" icon={AudioLines} title="Accent Lab" text="Shadowing, sound pairs and word stress." testId="shortcut-accent" />
+          <Shortcut to="/connected" icon={Gauge} title="Fast speech" text={d ? `${d.connected_mastered} of ${d.connected_total} patterns mastered · up to 1.5x` : "Connected speech up to 1.5x"} testId="shortcut-connected" />
         </div>
       </div>
 

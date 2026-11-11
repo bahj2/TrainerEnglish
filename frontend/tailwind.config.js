@@ -11,7 +11,8 @@ module.exports = {
     extend: {
       fontFamily: {
         serif: ['Newsreader', 'Georgia', 'serif'],
-        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+        sans: ['"Plus Jakarta Sans"', '"Noto Sans Khmer"', 'system-ui', 'sans-serif'],
+        khmer: ['"Noto Sans Khmer"', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'monospace'],
       },
       borderRadius: {

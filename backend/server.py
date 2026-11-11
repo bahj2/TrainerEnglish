@@ -25,6 +25,7 @@ from emergentintegrations.llm.openai import OpenAITextToSpeech, OpenAISpeechToTe
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 
 from words import WORDS, WORD_MAP, THEMES
+from connected import PATTERNS, PATTERN_MAP
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -41,6 +42,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     "stats": [IndexModel([("user_id", ASCENDING)], name="user_id", unique=True)],
     "tts_cache": [IndexModel([("key", ASCENDING)], name="key", unique=True)],
     "coach": [IndexModel([("user_id", ASCENDING), ("word_id", ASCENDING)], name="user_word", unique=True)],
+    "connected_progress": [IndexModel([("user_id", ASCENDING), ("pattern_id", ASCENDING)], name="user_pattern", unique=True)],
 }
 
 
@@ -57,7 +59,8 @@ api = APIRouter(prefix="/api")
 
 INTERVALS = [1, 3, 7, 14, 30]
 VOICES = {"us": "nova", "uk": "fable"}
-SPEEDS = {"slow": 0.75, "normal": 1.0, "fast": 1.25}
+SPEEDS = {"slow": 0.75, "normal": 1.0, "fast": 1.25, "xfast": 1.5}
+LADDER = ["slow", "normal", "xfast"]
 
 
 def now():
@@ -403,6 +406,42 @@ async def review_rate(word_id: str, body: RateIn, request: Request):
     return {"step": step, "due": due.isoformat(), "interval_days": INTERVALS[step]}
 
 
+# ---------- connected speech ----------
+@api.get("/connected")
+async def connected_list(request: Request):
+    user = await get_user(request)
+    docs = await db.connected_progress.find({"user_id": user["user_id"]}, {"_id": 0}).to_list(100)
+    prog = {d["pattern_id"]: d for d in docs}
+    return [{**p, "level": prog.get(p["id"], {}).get("level", 0), "best": prog.get(p["id"], {}).get("best", {})}
+            for p in PATTERNS]
+
+
+class RoundIn(BaseModel):
+    speed: Literal["slow", "normal", "xfast"]
+    score: int = Field(ge=0, le=100)
+
+
+@api.post("/connected/{pattern_id}/round")
+async def connected_round(pattern_id: str, body: RoundIn, request: Request):
+    user = await get_user(request)
+    if pattern_id not in PATTERN_MAP:
+        raise HTTPException(404, "Pattern not found")
+    q = {"user_id": user["user_id"], "pattern_id": pattern_id}
+    doc = await db.connected_progress.find_one(q, {"_id": 0}) or {}
+    level = doc.get("level", 0)
+    if LADDER.index(body.speed) > min(level, len(LADDER) - 1):
+        raise HTTPException(400, "This speed is still locked")
+    best = doc.get("best", {})
+    best[body.speed] = max(best.get(body.speed, 0), body.score)
+    unlocked = level < len(LADDER) and body.speed == LADDER[level] and body.score >= 90
+    if unlocked:
+        level += 1
+    await db.connected_progress.update_one(q, {"$set": {"level": level, "best": best,
+                                                        "updated_at": now().isoformat()}}, upsert=True)
+    await mark_activity(user["user_id"])
+    return {"level": level, "unlocked": unlocked, "best": best}
+
+
 # ---------- dashboard ----------
 @api.get("/dashboard")
 async def dashboard(request: Request):
@@ -414,7 +453,10 @@ async def dashboard(request: Request):
     unsaved = [w for w in WORDS if w["id"] not in ids]
     lt = st.get("listen_total", 0)
     pc = st.get("pron_count", 0)
+    mastered = await db.connected_progress.count_documents({"user_id": uid, "level": {"$gte": len(LADDER)}})
     return {
+        "connected_mastered": mastered,
+        "connected_total": len(PATTERNS),
         "streak": compute_streak(st.get("days")),
         "saved": len(ids),
         "due": due,

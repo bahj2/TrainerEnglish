@@ -11,6 +11,7 @@ import WordPage from "@/pages/WordPage";
 import Listening from "@/pages/Listening";
 import AccentLab from "@/pages/AccentLab";
 import Review from "@/pages/Review";
+import Connected from "@/pages/Connected";
 
 function Protected({ children }) {
   const { user, loading } = useAuth();
@@ -32,6 +33,7 @@ function AppRouter() {
         <Route path="/listening" element={<Listening />} />
         <Route path="/accent" element={<AccentLab />} />
         <Route path="/review" element={<Review />} />
+        <Route path="/connected" element={<Connected />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

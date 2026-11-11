@@ -1,6 +1,6 @@
 import { API } from "./api";
 
-export const RATE = { slow: 0.75, normal: 1, fast: 1.25 };
+export const RATE = { slow: 0.75, normal: 1, fast: 1.25, xfast: 1.5 };
 const cache = new Map();
 let current = null;
 let currentDone = null;

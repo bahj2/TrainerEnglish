@@ -1,11 +1,12 @@
 import { NavLink, Outlet, Link } from "react-router-dom";
-import { Home, BookOpen, Headphones, AudioLines, Layers } from "lucide-react";
+import { Home, BookOpen, Headphones, AudioLines, Layers, Gauge } from "lucide-react";
 import { VoiceSettings } from "./VoiceSettings";
 
 const NAV = [
   { to: "/dashboard", label: "Home", icon: Home, id: "dashboard" },
   { to: "/library", label: "Library", icon: BookOpen, id: "library" },
   { to: "/listening", label: "Listening", icon: Headphones, id: "listening" },
+  { to: "/connected", label: "Fast Speech", icon: Gauge, id: "connected", desktopOnly: true },
   { to: "/accent", label: "Accent Lab", icon: AudioLines, id: "accent" },
   { to: "/review", label: "Review", icon: Layers, id: "review" },
 ];
@@ -44,7 +45,7 @@ export default function Layout() {
         <Outlet />
       </main>
       <nav className="fixed inset-x-3 bottom-3 z-30 flex justify-between rounded-2xl border border-border bg-white/90 px-2 py-1.5 shadow-lg backdrop-blur-xl md:hidden">
-        {NAV.map((n) => (
+        {NAV.filter((n) => !n.desktopOnly).map((n) => (
           <NavLink
             key={n.to}
             to={n.to}
