@@ -28,6 +28,7 @@ from emergentintegrations.llm.chat import LlmChat, UserMessage
 from words import WORDS, WORD_MAP, THEMES
 from connected import PATTERNS, PATTERN_MAP
 from scenes import SCENES, SCENE_MAP
+from exams import EXAMS, TASKS, TASK_MAP, LEVEL_ABILITY, LEVEL_NAMES, LEVEL_TASKS, to_score, ability_for
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -49,6 +50,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     "notebook": [IndexModel([("user_id", ASCENDING), ("phrase_key", ASCENDING)], name="user_phrase", unique=True),
                  IndexModel([("user_id", ASCENDING), ("due", ASCENDING)], name="user_due"),
                  IndexModel([("id", ASCENDING)], name="id", unique=True)],
+    "exam_attempts": [IndexModel([("user_id", ASCENDING), ("created_at", ASCENDING)], name="user_created")],
 }
 
 
@@ -528,6 +530,181 @@ async def notebook_review(note_id: str, body: RateIn, request: Request):
     await db.notebook.update_one(q, {"$set": {"step": step, "due": due.isoformat()}})
     await mark_activity(user["user_id"])
     return {"step": step, "due": due.isoformat(), "interval_days": INTERVALS[step]}
+
+
+# ---------- exam prep ----------
+FOCUS_TEXT = {
+    "listening": ("Raise your listening accuracy: do Listening drills at Normal and Fast, and unlock Fast Speech patterns.",
+                  "បង្កើនការស្តាប់៖ ធ្វើ Listening drill នៅល្បឿន Normal និង Fast ហើយបើកល្បឿនថ្មីក្នុង Fast Speech។", "/listening"),
+    "speaking": ("Practise exam speaking tasks and apply the examiner's top improvements in your next answer.",
+                 "ហាត់សំណួរ Speaking តាមទម្រង់ប្រឡង ហើយអនុវត្តការណែនាំរបស់អ្នកប្រឡងក្នុងចម្លើយបន្ទាប់។", "/exam#speaking"),
+    "vocabulary": ("Grow your active vocabulary: save Academic words and phrases from films, then review them daily.",
+                   "បង្កើនវាក្យសព្ទ៖ រក្សាទុកពាក្យ Academic និង phrases ពីរឿង ហើយរំលឹកឡើងវិញរៀងរាល់ថ្ងៃ។", "/library"),
+    "pronunciation": ("Improve clarity: shadow sentences in Accent Lab and Scenes until your match score is 85+.",
+                      "កែលម្អការបញ្ចេញសំឡេង៖ និយាយតាមឃ្លានៅ Accent Lab និង Scenes រហូតពិន្ទុបាន 85+។", "/accent"),
+}
+SKILL_NAMES = {"listening": "Listening", "speaking": "Speaking", "vocabulary": "Vocabulary", "pronunciation": "Pronunciation"}
+WEIGHTS = {"listening": 0.35, "speaking": 0.35, "vocabulary": 0.15, "pronunciation": 0.15}
+
+
+async def abilities(uid: str) -> dict:
+    st = await db.stats.find_one({"user_id": uid}, {"_id": 0}) or {}
+    lt = st.get("listen_total", 0)
+    prog = await db.connected_progress.find({"user_id": uid}, {"_id": 0, "level": 1}).to_list(100)
+    fast = 100 * sum(p.get("level", 0) for p in prog) / (len(PATTERNS) * len(LADDER))
+    listening = 0.8 * (100 * st.get("listen_correct", 0) / lt) + 0.2 * fast if lt >= 10 else None
+    pc = st.get("pron_count", 0)
+    reviewed = await db.saved_words.count_documents({"user_id": uid, "step": {"$gte": 1}}) + \
+        await db.notebook.count_documents({"user_id": uid, "step": {"$gte": 1}})
+    saved_any = await db.saved_words.count_documents({"user_id": uid}) + await db.notebook.count_documents({"user_id": uid})
+    attempts = await db.exam_attempts.find({"user_id": uid}, {"_id": 0, "ability": 1}).sort("created_at", -1).to_list(5)
+    return {
+        "listening": round(listening) if listening is not None else None,
+        "speaking": round(sum(a["ability"] for a in attempts) / len(attempts)) if attempts else None,
+        "vocabulary": round(min(100, 30 + reviewed * 0.7)) if saved_any else None,
+        "pronunciation": round(st.get("pron_sum", 0) / pc) if pc else None,
+    }
+
+
+class GoalIn(BaseModel):
+    exam: Literal["ielts", "toefl", "duolingo"]
+    target: float
+
+
+@api.put("/exam/goal")
+async def exam_goal(body: GoalIn, request: Request):
+    user = await get_user(request)
+    if body.target not in EXAMS[body.exam]["targets"]:
+        raise HTTPException(400, "Unsupported target")
+    await db.users.update_one({"user_id": user["user_id"]}, {"$set": {f"exam_goals.{body.exam}": body.target}})
+    return {"ok": True}
+
+
+@api.get("/exam/overview")
+async def exam_overview(request: Request, exam: Literal["ielts", "toefl", "duolingo"] = "ielts"):
+    user = await get_user(request)
+    uid, meta = user["user_id"], EXAMS[exam]
+    target = (user.get("exam_goals") or {}).get(exam, meta["default"])
+    ab = await abilities(uid)
+    known = {k: v for k, v in ab.items() if v is not None}
+    core = "listening" in known or "speaking" in known
+    overall = sum(v * WEIGHTS[k] for k, v in known.items()) / sum(WEIGHTS[k] for k in known) if core and len(known) >= 2 else None
+    need = ability_for(exam, target)
+    recent = await db.exam_attempts.find({"user_id": uid, "exam": exam}, {"_id": 0, "score": 1}) \
+        .sort("created_at", -1).to_list(5)
+    speak_now = None
+    if recent:
+        avg = sum(float(a["score"]) for a in recent) / len(recent)
+        speak_now = round(avg * 2) / 2 if exam == "ielts" else int(round(avg)) if exam == "toefl" else int(5 * round(avg / 5))
+    tasks_done = await db.exam_attempts.count_documents({"user_id": uid})
+    levels, current = [], None
+    for i, thr in enumerate(LEVEL_ABILITY):
+        missions = [{"id": k, "label": f"{SKILL_NAMES[k]} ≥ {thr}", "current": ab[k] or 0, "target": thr,
+                     "done": (ab[k] or 0) >= thr, "link": FOCUS_TEXT[k][2]} for k in WEIGHTS]
+        missions.append({"id": "tasks", "label": f"{LEVEL_TASKS[i]} speaking tasks", "current": tasks_done,
+                         "target": LEVEL_TASKS[i], "done": tasks_done >= LEVEL_TASKS[i], "link": "/exam#speaking"})
+        done = all(m["done"] for m in missions)
+        if not done and current is None:
+            current = i
+        levels.append({"name": LEVEL_NAMES[i], "score": to_score(exam, thr), "missions": missions, "done": done})
+    focus = []
+    for k in WEIGHTS:
+        v = ab[k]
+        gap = need - (v or 0)
+        if v is not None and gap <= 0:
+            continue
+        en, km, link = FOCUS_TEXT[k]
+        now_score = speak_now if k == "speaking" and speak_now is not None else (to_score(exam, v) if v is not None else None)
+        focus.append({"skill": k, "name": SKILL_NAMES[k], "measured": v is not None, "ability": v, "need": need,
+                      "now": now_score, "points_gap": round(target - now_score, 1) if now_score is not None else None,
+                      "gain": round(gap * WEIGHTS[k], 1), "en": en, "km": km, "link": link})
+    focus.sort(key=lambda f: (f["measured"], -f["gain"]))
+    estimates = {k: (to_score(exam, v) if v is not None else None) for k, v in ab.items()}
+    if speak_now is not None:
+        estimates["speaking"] = speak_now
+    return {
+        "exam": exam, "name": meta["name"], "targets": meta["targets"], "target": target,
+        "abilities": ab, "need": need,
+        "estimates": estimates | {"overall": to_score(exam, overall) if overall is not None else None},
+        "levels": levels, "current_level": current if current is not None else len(levels),
+        "focus": focus,
+    }
+
+
+@api.get("/exam/tasks")
+async def exam_tasks(request: Request, exam: Literal["ielts", "toefl", "duolingo"] = "ielts"):
+    user = await get_user(request)
+    best = {}
+    async for a in db.exam_attempts.find({"user_id": user["user_id"], "exam": exam}, {"_id": 0, "task_id": 1, "score": 1}):
+        best[a["task_id"]] = max(best.get(a["task_id"], 0), a["score"])
+    return [{**t, "best": best.get(t["id"])} for t in TASKS if t["exam"] == exam]
+
+
+EXAMINER_SYS = (
+    "You are an experienced, strict but kind {name} speaking examiner coaching a Khmer-speaking learner. "
+    "You get the task and a speech-recognition transcript of the spoken answer (punctuation may be missing; "
+    "judge pronunciation only from clues like misrecognised words, and say so). "
+    "Score realistically; do not inflate. Reply ONLY with JSON: "
+    "{{\"score\": number ({scale}), \"ability\": integer 0-100 (overall speaking ability, 50=B2-, 75=C1, 90=C2), "
+    "\"criteria\": [{{\"name\": one of {criteria}, \"score\": number on the same scale, \"comment_en\": string, \"comment_km\": string}}], "
+    "\"strengths\": [{{\"en\", \"km\"}}] (2 items), "
+    "\"improvements\": [{{\"en\", \"km\", \"points\": short string like '+0.5 band' or '+5 points'}}] (the 3 changes that would raise the score most), "
+    "\"better_answer\": an improved model answer in natural spoken English using C1 vocabulary (max 130 words), "
+    "\"useful_phrases\": [4-6 short phrases from the better answer worth learning]}}. "
+    "km fields must be natural, correct Khmer."
+)
+
+
+@api.post("/exam/speak")
+async def exam_speak(request: Request, audio: UploadFile = File(...), task_id: str = Form(...),
+                     duration: float = Form(0)):
+    user = await get_user(request)
+    task = TASK_MAP.get(task_id)
+    if not task or task["kind"] != "open":
+        raise HTTPException(404, "Task not found")
+    raw = await audio.read()
+    if not raw or len(raw) > 24 * 1024 * 1024:
+        raise HTTPException(400, "Recording is empty or too large")
+    buf = io.BytesIO(raw)
+    buf.name = "answer." + ("mp4" if (audio.filename or "").endswith("mp4") else "webm")
+    try:
+        heard = (await OpenAISpeechToText(api_key=LLM_KEY).transcribe(
+            file=buf, model="whisper-1", response_format="json", language="en")).text.strip()
+    except Exception as e:
+        logging.exception("exam stt failed")
+        raise HTTPException(502, f"Could not transcribe: {e}")
+    words = len(norm_words(heard))
+    if words < 5:
+        raise HTTPException(400, "Answer too short — speak for at least a few sentences.")
+    meta = EXAMS[task["exam"]]
+    wpm = round(words / (duration / 60)) if duration > 3 else None
+    chat = LlmChat(api_key=LLM_KEY, session_id=f"exam-{uuid.uuid4().hex}",
+                   system_message=EXAMINER_SYS.format(name=meta["name"], scale=meta["speak_scale"],
+                                                      criteria=json.dumps(meta["criteria"]))) \
+        .with_model("anthropic", "claude-sonnet-5-5")
+    try:
+        out = await chat.send_message(UserMessage(text=(
+            f"Task ({task['part']}): {task['prompt']}\nSpeaking time: {round(duration)}s, words: {words}, "
+            f"words per minute: {wpm}\nTranscript: {heard}")))
+        data = json.loads(re.search(r"\{.*\}", out, re.S).group(0))
+        ability = max(0, min(100, int(data["ability"])))
+        result = {
+            "transcript": heard, "duration": round(duration), "wpm": wpm, "score": data["score"], "ability": ability,
+            "criteria": [{"name": str(c.get("name")), "score": c.get("score"), "comment_en": str(c.get("comment_en", "")),
+                          "comment_km": str(c.get("comment_km", ""))} for c in data.get("criteria", [])],
+            "strengths": [{"en": str(s.get("en", "")), "km": str(s.get("km", ""))} for s in data.get("strengths", [])],
+            "improvements": [{"en": str(s.get("en", "")), "km": str(s.get("km", "")), "points": str(s.get("points", ""))}
+                             for s in data.get("improvements", [])],
+            "better_answer": str(data.get("better_answer", "")),
+            "useful_phrases": [str(p) for p in data.get("useful_phrases", [])][:6],
+        }
+    except Exception as e:
+        logging.exception("exam eval failed")
+        raise HTTPException(502, f"Examiner unavailable: {e}")
+    await db.exam_attempts.insert_one({"user_id": user["user_id"], "exam": task["exam"], "task_id": task_id,
+                                       "score": result["score"], "ability": ability, "created_at": now().isoformat()})
+    await mark_activity(user["user_id"])
+    return result
 
 
 # ---------- connected speech ----------

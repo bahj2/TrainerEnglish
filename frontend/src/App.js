@@ -14,6 +14,7 @@ import Review from "@/pages/Review";
 import Connected from "@/pages/Connected";
 import Scenes from "@/pages/Scenes";
 import Notebook from "@/pages/Notebook";
+import Exam from "@/pages/Exam";
 
 function Protected({ children }) {
   const { user, loading } = useAuth();
@@ -38,6 +39,7 @@ function AppRouter() {
         <Route path="/connected" element={<Connected />} />
         <Route path="/scenes" element={<Scenes />} />
         <Route path="/notebook" element={<Notebook />} />
+        <Route path="/exam" element={<Exam />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
-import { Home, BookOpen, Headphones, AudioLines, Layers, Gauge, Clapperboard, NotebookPen, MoreHorizontal } from "lucide-react";
+import { Home, BookOpen, Headphones, AudioLines, Layers, Gauge, Clapperboard, NotebookPen, MoreHorizontal, GraduationCap } from "lucide-react";
 import { VoiceSettings } from "./VoiceSettings";
 
 const NAV = [
@@ -10,6 +10,7 @@ const NAV = [
   { to: "/connected", label: "Fast Speech", icon: Gauge, id: "connected", more: true },
   { to: "/scenes", label: "Scenes", icon: Clapperboard, id: "scenes", more: true },
   { to: "/notebook", label: "Notebook", icon: NotebookPen, id: "notebook", more: true },
+  { to: "/exam", label: "Exam Prep", icon: GraduationCap, id: "exam", more: true },
   { to: "/accent", label: "Accent Lab", icon: AudioLines, id: "accent" },
   { to: "/review", label: "Review", icon: Layers, id: "review" },
 ];
@@ -54,11 +55,11 @@ export const Logo = () => (
 
 export default function Layout() {
   return (
-    <div className="paper-grain min-h-screen pb-24 lg:pb-0">
+    <div className="paper-grain min-h-screen pb-24 xl:pb-0">
       <header className="sticky top-0 z-30 border-b border-border/70 bg-background/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-8">
           <Logo />
-          <nav className="hidden items-center gap-0.5 lg:flex">
+          <nav className="hidden items-center gap-0.5 xl:flex">
             {NAV.map((n) => (
               <NavLink
                 key={n.to}
@@ -78,7 +79,7 @@ export default function Layout() {
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12">
         <Outlet />
       </main>
-      <nav className="fixed inset-x-3 bottom-3 z-30 flex justify-between rounded-2xl border border-border bg-white/90 px-2 py-1.5 shadow-lg backdrop-blur-xl lg:hidden">
+      <nav className="fixed inset-x-3 bottom-3 z-30 flex justify-between rounded-2xl border border-border bg-white/90 px-2 py-1.5 shadow-lg backdrop-blur-xl xl:hidden">
         {NAV.filter((n) => !n.more).map((n) => (
           <NavLink
             key={n.to}
