@@ -1,0 +1,111 @@
+{
+  "project_name": "Lexicon Ear",
+  "archetype": "ORGANIC & EARTHY EDITORIAL (Language Notebook)",
+  "concept_description": "Calm, editorial 'language notebook' look for advanced C1–C2 English vocabulary & accent trainer. Generous white space, refined serif for words and headings paired with clean sans for UI/body text, warm terracotta/amber accent, and tactile interactive elements for audio playback, recording, and flashcards.",
+  "theme": "light",
+  "typography": {
+    "font_family_serif": "Newsreader, Playfair Display, Lora, Georgia, serif",
+    "font_family_sans": "Plus Jakarta Sans, Inter, system-ui, sans-serif",
+    "font_family_mono": "JetBrains Mono, monospace",
+    "scale": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl font-serif font-medium tracking-tight leading-tight",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl font-serif font-medium tracking-tight",
+      "h3": "text-xl sm:text-2xl font-serif font-semibold",
+      "h4": "text-lg sm:text-xl font-sans font-semibold",
+      "body": "text-base font-sans leading-relaxed text-stone-700 dark:text-stone-300",
+      "subtext": "text-sm font-sans text-stone-500 dark:text-stone-400",
+      "label": "text-xs uppercase tracking-widest font-sans font-bold text-stone-500"
+    }
+  },
+  "colors": {
+    "background": "#FDFBF7",
+    "background_paper": "#F7F4EE",
+    "foreground": "#1C1917",
+    "primary": "#C25E38",
+    "primary_hover": "#A84C2A",
+    "primary_light": "#FDF1EC",
+    "secondary": "#E7E0D3",
+    "accent_amber": "#D97706",
+    "accent_emerald": "#15803D",
+    "accent_indigo": "#4338CA",
+    "card": "#FFFFFF",
+    "border": "#E7E5E4",
+    "muted": "#78716C",
+    "phonetic_tag": "#F5F2EC",
+    "recording_active": "#DC2626",
+    "listening_active": "#0284C7"
+  },
+  "layout": {
+    "container_padding": "px-4 sm:px-8 lg:px-12 py-6 max-w-7xl mx-auto",
+    "desktop_navigation": "Top sticky header with logo 'Lexicon Ear', main nav links (Dashboard, Library, Listening, Accent Lab, Review), user profile/settings, and progress pill.",
+    "mobile_navigation": "Bottom floating tab bar with 5 items (Home, Library, Listening, Accent Lab, Review) with active indicator indicator.",
+    "spacing_scale": "p-4, p-6, p-8, p-12, p-16"
+  },
+  "key_features_and_pages": [
+    {
+      "page": "Landing Page",
+      "elements": "Editorial Hero section with Google Sign-In, feature overview, accent sampler, sample C1/C2 vocabulary cards, user testimonials, CTA to enter app."
+    },
+    {
+      "page": "Dashboard",
+      "elements": "'Good to see you, [Name]', date display, words due counter + 'Start Review' primary card, quick action shortcuts (Listening Drill & Accent Lab), 4 stat cards (Streak, Words Saved, Listening %, Pronunciation Score), and 'Words to discover' carousel/strip of 3 curated C1/C2 words."
+    },
+    {
+      "page": "Library",
+      "elements": "144 words grid/list view, 8 theme filters (Academic, Business, Literature, Nuance, Emotion, Art & Media, Rhetoric, Philosophy), search bar with level tags (C1/C2), mastery badges, bookmark toggle."
+    },
+    {
+      "page": "Word Page (Detail Modal / View)",
+      "elements": "Large word header with serif typography, C1/C2 level pill, Part of Speech, US & UK phonetics (/IPA/), stress pattern diagram, definitions, audio playback controls (US/UK switch, Speed toggle: 0.8x, 1.0x, 1.2x), interactive Mic button with AI speech scoring (matched vs missed words highlighted), synonyms, collocations, AI coach memory hook + example sentence context."
+    },
+    {
+      "page": "Listening Drill",
+      "elements": "10 questions per round. Modes: 'Type what you hear' / 'Fill the gap'. Settings overlay (US/UK accent filter, playback speed, All words vs My saved words). Immediate audio visual feedback and wave state."
+    },
+    {
+      "page": "Accent Lab",
+      "elements": "'Sound more natural' theme. 3 sub-modules: Shadowing (align with native audio pace), Sound Pairs (minimal pairs comparison e.g., /æ/ vs /ʌ/), Word Stress (visual syllable weight highlighting)."
+    },
+    {
+      "page": "Review Flashcards",
+      "elements": "Spaced repetition flashcard deck. Front: Word or context prompt. Flip interaction. Rating buttons: Forgot (Red), Hard (Orange), Good (Green), Easy (Blue). Progress bar."
+    },
+    {
+      "page": "Settings",
+      "elements": "Voice preferences (AI Voice vs Device Native Voice synth), accent default (US vs UK), daily review target, dark/light theme toggle, reset practice stats option."
+    }
+  ],
+  "image_urls": {
+    "library_hero": "https://images.unsplash.com/photo-1571193161738-deaba9b6cc26?crop=entropy&cs=srgb&fm=jpg&q=85",
+    "headphones_listening": "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?crop=entropy&cs=srgb&fm=jpg&q=85",
+    "reading_notebook": "https://images.unsplash.com/photo-1532294220147-279399e4e00f?crop=entropy&cs=srgb&fm=jpg&q=85"
+  },
+  "interactive_states": {
+    "play_button": "Large tactile circular button with pulse ripple when playing audio. Speed dropdown chip (0.8x / 1.0x / 1.2x).",
+    "record_button": "Prominent microphone icon. When recording: red glowing ring animation, live simulated audio waveform meters, stop & evaluate trigger.",
+    "flashcard_flip": "Smooth 3D card turn transition on click/spacebar."
+  },
+  "testing_requirements": {
+    "data_testid": "MANDATORY on all interactive buttons, links, search inputs, tab triggers, player buttons, mic triggers, option selections, flashcard rating buttons, and key counters.",
+    "examples": [
+      "data-testid='google-signin-btn'",
+      "data-testid='nav-dashboard-link'",
+      "data-testid='nav-library-link'",
+      "data-testid='start-review-btn'",
+      "data-testid='play-us-audio-btn'",
+      "data-testid='play-uk-audio-btn'",
+      "data-testid='record-mic-btn'",
+      "data-testid='flashcard-easy-btn'",
+      "data-testid='library-search-input'",
+      "data-testid='listening-drill-submit-btn'"
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Ensure all components are implemented in .js / .jsx files as specified.",
+    "Use Lucide icons (lucide-react) for audio, mic, search, bookmarks, arrows, checkmarks.",
+    "Maintain the warm paper/editorial aesthetic (#FDFBF7 background) with subtle borders (#E7E5E4) and terracotta accent (#C25E38).",
+    "Implement mock speech recognition feedback for the record & score feature using realistic phoneme matching visualization.",
+    "Ensure responsiveness with mobile bottom tab navigation bar and desktop top navigation bar.",
+    "Attach data-testid to every interactive component for testing compatibility."
+  ]
+}

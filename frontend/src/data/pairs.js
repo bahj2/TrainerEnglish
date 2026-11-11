@@ -1,0 +1,18 @@
+export const PAIRS = [
+  { a: "ship", b: "sheep", sound: "/ɪ/ vs /iː/" },
+  { a: "live", b: "leave", sound: "/ɪ/ vs /iː/" },
+  { a: "sit", b: "seat", sound: "/ɪ/ vs /iː/" },
+  { a: "full", b: "fool", sound: "/ʊ/ vs /uː/" },
+  { a: "pull", b: "pool", sound: "/ʊ/ vs /uː/" },
+  { a: "bat", b: "bet", sound: "/æ/ vs /e/" },
+  { a: "cat", b: "cut", sound: "/æ/ vs /ʌ/" },
+  { a: "cap", b: "cup", sound: "/æ/ vs /ʌ/" },
+  { a: "walk", b: "work", sound: "/ɔː/ vs /ɜː/" },
+  { a: "sink", b: "think", sound: "/s/ vs /θ/" },
+  { a: "tank", b: "thank", sound: "/t/ vs /θ/" },
+  { a: "den", b: "then", sound: "/d/ vs /ð/" },
+  { a: "light", b: "right", sound: "/l/ vs /r/" },
+  { a: "best", b: "vest", sound: "/b/ vs /v/" },
+  { a: "berry", b: "very", sound: "/b/ vs /v/" },
+  { a: "fan", b: "van", sound: "/f/ vs /v/" },
+];

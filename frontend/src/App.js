@@ -1,0 +1,52 @@
+import "@/App.css";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Toaster } from "@/components/ui/sonner";
+import { AuthProvider, useAuth } from "@/lib/auth";
+import Layout from "@/components/Layout";
+import Landing from "@/pages/Landing";
+import AuthCallback from "@/pages/AuthCallback";
+import Dashboard from "@/pages/Dashboard";
+import Library from "@/pages/Library";
+import WordPage from "@/pages/WordPage";
+import Listening from "@/pages/Listening";
+import AccentLab from "@/pages/AccentLab";
+import Review from "@/pages/Review";
+
+function Protected({ children }) {
+  const { user, loading } = useAuth();
+  if (loading) return <div className="flex min-h-screen items-center justify-center font-serif text-xl text-muted-foreground">Lexicon Ear…</div>;
+  if (!user) return <Navigate to="/" replace />;
+  return children;
+}
+
+function AppRouter() {
+  const location = useLocation();
+  if (location.hash?.includes("session_id=")) return <AuthCallback />;
+  return (
+    <Routes>
+      <Route path="/" element={<Landing />} />
+      <Route element={<Protected><Layout /></Protected>}>
+        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/library" element={<Library />} />
+        <Route path="/word/:id" element={<WordPage />} />
+        <Route path="/listening" element={<Listening />} />
+        <Route path="/accent" element={<AccentLab />} />
+        <Route path="/review" element={<Review />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <div className="App">
+      <BrowserRouter>
+        <AuthProvider>
+          <AppRouter />
+          <Toaster position="top-center" />
+        </AuthProvider>
+      </BrowserRouter>
+    </div>
+  );
+}
