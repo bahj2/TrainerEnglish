@@ -27,7 +27,7 @@ const Question = ({ q, value, onChange, checked, onLocate }) => {
         </div>
       )}
       <div className="ml-7 mt-3 flex flex-wrap gap-3">
-        {!checked && (
+        {!checked && q.how_to_en && (
           <button data-testid={`q-${q.id}-hint-btn`} onClick={() => setHint(!hint)} className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
             <Lightbulb size={13} /> {hint ? "Hide hint" : "How to answer this"}
           </button>
@@ -43,7 +43,7 @@ const Question = ({ q, value, onChange, checked, onLocate }) => {
         <div className="ml-7 mt-3 space-y-2 rounded-xl bg-white p-3">
           <p className="text-sm">Correct answer: <b data-testid={`q-${q.id}-answer`}>{q.answer}</b>{!ok && value ? <span className="text-red-600"> · you: {value}</span> : ""}</p>
           <Bi en={q.explanation_en} km={q.explanation_km} />
-          <Bi className="border-t border-border pt-2" en={`Technique: ${q.how_to_en}`} km={q.how_to_km} />
+          {q.how_to_en && <Bi className="border-t border-border pt-2" en={`Technique: ${q.how_to_en}`} km={q.how_to_km} />}
         </div>
       )}
     </li>

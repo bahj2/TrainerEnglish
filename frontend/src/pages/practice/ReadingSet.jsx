@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { findEvidence } from "@/lib/practice";
 import { Techniques } from "./Techniques";
@@ -24,9 +25,15 @@ export const ReadingSet = ({ set, exam, onComplete }) => {
   const box = useRef(null);
   const locate = (e) => { setEvidence(e); scrollToMark(); };
   const submit = async (correct, total) => {
-    const { data } = await api.post("/practice/result", { exam, skill: "reading", correct, total });
-    setRes(data);
-    onComplete?.({ skill: "reading", score: data.score, detail: `${correct}/${total}` });
+    let score = null;
+    try {
+      const { data } = await api.post("/practice/result", { exam, skill: "reading", correct, total });
+      setRes(data);
+      score = data.score;
+    } catch {
+      toast.error("Could not save your result.");
+    }
+    onComplete?.({ skill: "reading", score, detail: `${correct}/${total}` });
   };
   return (
     <div data-testid="reading-set" className="space-y-6">
@@ -40,7 +47,7 @@ export const ReadingSet = ({ set, exam, onComplete }) => {
         </article>
         <div>
           <Questions questions={set.questions} onSubmit={submit} onLocate={locate} />
-          {res && <p data-testid="reading-estimate" className="mt-2 text-sm text-muted-foreground">Estimated {exam.toUpperCase()} reading ≈ <b className="text-foreground">{res.score}</b> (from this set only)</p>}
+          {res && <p data-testid="reading-estimate" className="mt-2 text-sm text-muted-foreground">Estimated {exam.toUpperCase()} reading ≈ <b className="text-foreground">{exam === "ielts" ? Number(res.score).toFixed(1) : res.score}</b> (from this set only)</p>}
         </div>
       </div>
     </div>

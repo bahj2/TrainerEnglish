@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="9" time="165.278" timestamp="2026-11-11T04:07:21.009715+00:00" hostname="agent-env-3862266d-3d4b-4b39-85e3-e6ca69f39e12"><testcase classname="tests.test_practice_api" name="test_generate_validation" time="0.468" /><testcase classname="tests.test_practice_api" name="test_job_not_found_and_unauth" time="0.099" /><testcase classname="tests.test_practice_api" name="test_job_running_first" time="86.283" /><testcase classname="tests.test_practice_api" name="test_reading_set" time="0.001" /><testcase classname="tests.test_practice_api" name="test_listening_set" time="0.000"><failure message="AssertionError: missing prompt in q0&#10;assert 'prompt' in {'id': 1, 'type': 'mcq', 'skill': 'gist', 'question': 'What is the main purpose of the lecture?', ...}">jobs = {'_first': {'id': '59bd460f424f4c24938a652e3b630463', 'status': 'running', 'created_at': '2026-11-11T04:07:21.792356+0...ing', 'topic': 'food', 'title': 'Food and Eating Habits: Speaking Practice Set', ...}}, ['done'], 0.09239649772644043)}
+
+    def test_listening_set(jobs):
+        j, seen, dur = jobs["listening"]
+        print("listening took", round(dur), "s")
+        assert j["status"] == "done", j.get("error")
+        r = j["result"]
+        for k in ("title", "context", "script", "techniques", "questions"):
+            assert r[k]
+        for line in r["script"]:
+            assert line["speaker"] in ("a", "b") and line["name"] and line["text"]
+        text = " ".join(l["text"] for l in r["script"])
+&gt;       v = check_questions(r["questions"], text)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_practice_api.py:111: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+qs = [{'id': 1, 'type': 'mcq', 'skill': 'gist', 'question': 'What is the main purpose of the lecture?', ...}, {'id': 2, 'ty... 'question': 'According to the professor, what did researchers identify as the biggest benefit of pocket parks?', ...}]
+text = "Okay, so last time we talked about how cities grow outward. Today I want to look at something that's a bit smaller in...and a plan for upkeep. For next week, I'd like you to visit one pocket park near campus and note who uses it and when."
+
+    def check_questions(qs, text):
+        assert len(qs) &gt;= 5
+        verbatim = 0
+        for i, q in enumerate(qs):
+            for k in QKEYS:
+&gt;               assert k in q, f"missing {k} in q{i}"
+E               AssertionError: missing prompt in q0
+E               assert 'prompt' in {'id': 1, 'type': 'mcq', 'skill': 'gist', 'question': 'What is the main purpose of the lecture?', ...}
+
+tests/test_practice_api.py:69: AssertionError</failure></testcase><testcase classname="tests.test_practice_api" name="test_speaking_set" time="0.000" /><testcase classname="tests.test_practice_api" name="test_practice_result_and_overview" time="0.698" /><testcase classname="tests.test_practice_api" name="test_writing_grade" time="44.038" /><testcase classname="tests.test_practice_api" name="test_custom_speak" time="33.523" /></testsuite></testsuites>

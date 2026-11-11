@@ -31,7 +31,10 @@ Upper-intermediate/advanced English learners (IELTS/TOEFL, university, business)
 
 - Exam Prep (/exam): IELTS / TOEFL / Duolingo with goal score; estimated scores (overall, listening, speaking, vocab, pronunciation) from practice; "Where to improve next" with now→goal points + English/Khmer advice; 4-level path with missions; speaking tasks (open: Whisper + Claude examiner with criteria, improvements with points, better answer; repeat: pronunciation recorder). Tested iteration_5; per-exam isolation and score clamping fixed.
 
+- Practice & Mock Tests (/practice): AI-generated sets in official format for IELTS/TOEFL/Duolingo × Reading/Listening/Writing/Speaking via background jobs (/api/jobs polling); techniques + per-question hints (en/km), evidence highlighting, explanations; writing graded by AI examiner (criteria, improvements with points, corrections, model answer); full 4-section mock test with skip-speaking option; results feed Exam Prep estimates. Tested iteration_6; listening schema normalization fixed.
+
 ## Backlog
+- P1: Practice history per section; save mock results; IELTS Writing Task 1 (charts)
 - P1: Exam-style Listening tasks (IELTS note completion, TOEFL lecture questions, DET listen & type); full mock tests; score history chart
 - P1: AI-generated scenes from saved words; YouTube link import of transcript lines
 - P1: London accent (Adele-style) pack; accept contractions (gonna) as correct; more sentences per pattern

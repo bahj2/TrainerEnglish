@@ -1,0 +1,44 @@
+{
+  "summary": "Tested Practice & Mock Tests (iteration 6). Backend: 8 of 9 pytest pass. Passing: generate validation (422 for a bad exam or skill, 401 without auth); job 404 for an unknown id and for another user's job (checked with an inserted job doc); job is 'running' first, then 'done', with no _id or user_id in the response; IELTS reading set (84s) has all fields, 8 questions of types tfng, mcq and gap, and 8 of 8 evidence quotes verbatim in the passage; speaking set has all fields; /practice/result returns ability and score, gives 400 when correct > total and 422 for skill writing or total 0, and overview abilities.reading/listening and estimates update; writing grade job works (IELTS score in 0.5 steps, 4 criteria, improvements with points, corrections, model answer, overview writing ability = grade ability); /exam/speak with task_id=custom and a TTS answer returns 200, and custom with an empty prompt returns 404. FAILED: TOEFL listening question schema (see critical). Frontend: /exam has exam-practice-link and focus links to /practice?skill=reading and ?skill=writing; desktop nav-practice-link and mobile tab-practice-link both navigate. Standalone IELTS reading: loading -> reading-set, techniques, hint shows en+km, Check answers (8/8), practice-score, reading-estimate, and locate shows a reading-evidence mark for 8 of 8 questions. Mock (TOEFL): 4 chips; listening auto-generates with ONE POST (no StrictMode double call); play count goes 2 -> 1 -> 0 left and the button is then disabled; after submit, the transcript shows and listening-evidence works for 6 of 6; mock-next-btn goes to Reading (chip shows score), then to Writing (prompt, timer 10:00 counting down, plan toggle, submit disabled when empty). Standalone Duolingo writing (?skill=writing preselects the tab): word count, busy label, writing-feedback with score, corrections and model answer. Speaking recording and the mock summary were not tested (no mic in headless). 8 AI generations and 1 UI grade + 1 API grade were used.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/practice/generate (skill=listening)", "issue": "The listening GEN_SCHEMA says 'questions: [same question objects as reading]'. Claude invents its own keys: 'question' instead of 'prompt', 'explanation' instead of 'explanation_en', plus 'question_km'/'options_km', and no how_to_en/how_to_km. Answers are letters ('B'). This happened in 2 of 2 TOEFL listening sets. In the UI, every listening question shows a BLANK prompt, the hint is empty, the explanation is missing, and it shows 'Technique: undefined'.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/tts", "issue": "Query text max_length=600. TOEFL talk scripts use only speaker 'a', and lines are often 1483 or 520+ chars. Lines over 600 return 422 (seen in backend log), so the listening set falls back to the device voice instead of the AI voice."},
+      {"endpoint": "start_job", "issue": "Jobs run as in-process asyncio tasks. If the backend restarts or hot reloads mid-job, the job stays 'running' forever and the client polls for 240s before timing out. Mark old running jobs as error, or add a created_at/age check in GET /jobs."},
+      {"endpoint": "/api/practice/result", "issue": "to_score maps a very low ability to a generous score (IELTS 1/8 correct, ability 12 -> band 5)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Questions (listening)", "issue": "Blank prompts and 'Technique: undefined' caused by the schema issue above. The frontend also has no fallback (q.prompt || q.question, how_to_en guard).", "selector": "li[data-testid^='q-'] p.flex-1", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "Reading/Listening submit", "issue": "ReadingSet.submit and ListeningSet.submit call api.post('/practice/result') without try/catch. If the call fails, there is an unhandled rejection with no toast, and in the mock test onComplete never fires, so mock-next-btn never appears.", "affected_selectors": ["practice-submit-btn", "mock-next-btn"]}
+    ],
+    "design_issues": [
+      {"screen": "/practice mobile 390px", "issues": ["The practice-skill segment (Reading/Listening/Writing/Speaking) overflows past the right edge of the white card; let it wrap or scroll"]},
+      {"screen": "Reading estimate", "issues": ["The IELTS reading estimate shows '5', but writing and the mock use toFixed(1) ('5.0'). Format it the same way."]},
+      {"screen": "Mock test", "issues": ["Speaking (section 4) needs a mic and there is no skip option, so users without a mic can never reach mock-summary"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_practice_api.py", "/app/test_reports/pytest/practice_results.xml"],
+  "action_items": [
+    "Spell out the full question object schema for listening in GEN_SCHEMA (same keys as reading). Also normalise keys server-side in _generate: prompt<-question, explanation_en<-explanation, and default how_to_en/how_to_km to ''.",
+    "Split long script lines into sentences (in the generator or client-side before speak()), or raise the /api/tts text limit, so TOEFL monologues play with the AI voice",
+    "Add try/catch with a toast to the ReadingSet/ListeningSet submit",
+    "Optional: let the skill segment wrap on mobile; show IELTS reading with toFixed(1); allow skipping speaking in the mock; handle stale 'running' jobs"
+  ],
+  "critical_code_review_comments": [
+    "PracticeRunner calls gen() during render when auto && !started. It only fired once in testing, but this side effect should move into a useEffect with a ref guard.",
+    "Practice.jsx reads ?skill only on first render, so changing the query while on /practice does not update the tab",
+    "Highlighted works per paragraph or line: evidence that spans 2 paragraphs is not highlighted, and evidence repeated in several paragraphs gives multiple marks"
+  ],
+  "updated_files": ["/app/backend/tests/test_practice_api.py"],
+  "success_rate": {"backend": "89% (8/9)", "frontend": "90% (all flows work; listening question text is blank)"},
+  "seed_data_creation": "Made practice_attempts, exam_attempts and jobs for test-user-1 (plus 1 temporary job for TEST_other_user, already deleted). Cleanup done: deleted the practice_attempts (7), exam_attempts (1) and jobs (12) for test-user-1. mark_activity may have updated the activity stats.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run with: REACT_APP_BACKEND_URL=... pytest tests/test_practice_api.py -v -s -p no:xdist -o addopts='' (about 3 min; it runs 3 parallel generations, 1 writing grade and 1 speak). After fixing, retest TOEFL/Duolingo listening generation and check that q.prompt is present and the UI shows question text. Auth cookie session_token=test_session_1."
+}

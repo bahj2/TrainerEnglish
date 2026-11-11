@@ -1,5 +1,5 @@
 export const Segment = ({ options, value, onChange, testId }) => (
-  <div data-testid={testId} className="inline-flex rounded-full border border-border bg-white p-1">
+  <div data-testid={testId} className="inline-flex max-w-full flex-wrap rounded-3xl border border-border bg-white p-1">
     {options.map((o) => (
       <button
         key={o.value}

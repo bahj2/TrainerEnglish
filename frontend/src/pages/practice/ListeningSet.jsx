@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Play, Square } from "lucide-react";
+import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { speak, stopAudio } from "@/lib/audio";
 import { Techniques } from "./Techniques";
@@ -27,8 +28,13 @@ export const ListeningSet = ({ set, exam, onComplete }) => {
   };
   const submit = async (correct, total) => {
     setDone(true);
-    const { data } = await api.post("/practice/result", { exam, skill: "listening", correct, total });
-    onComplete?.({ skill: "listening", score: data.score, detail: `${correct}/${total}` });
+    let score = null;
+    try {
+      ({ data: { score } } = await api.post("/practice/result", { exam, skill: "listening", correct, total }));
+    } catch {
+      toast.error("Could not save your result.");
+    }
+    onComplete?.({ skill: "listening", score, detail: `${correct}/${total}` });
   };
   const limit = exam === "ielts" ? 1 : 2;
 

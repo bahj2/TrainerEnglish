@@ -272,7 +272,7 @@ async def coach(word_id: str, request: Request):
 
 # ---------- audio ----------
 @api.get("/tts")
-async def tts(request: Request, text: str = Query(..., max_length=600), accent: str = "us", speed: str = "normal", speaker: str = "a"):
+async def tts(request: Request, text: str = Query(..., max_length=1500), accent: str = "us", speed: str = "normal", speaker: str = "a"):
     await get_user(request)
     voice = SPEAKER_VOICES.get((accent, speaker)) or VOICES.get(accent, "nova")
     spd = SPEEDS.get(speed, 1.0)
@@ -761,16 +761,18 @@ GEN_SYS = (
     "copied from the passage/script where the answer is found (for Not Given, quote the closest related sentence). "
     "All *_km fields must be natural, correct Khmer. Reply ONLY with JSON."
 )
+Q_SCHEMA = ('{"id": int, "type": "mcq"|"tfng"|"gap", "prompt": str, "options": [str] (mcq: 4 options; tfng: ["True","False","Not Given"]; gap: []), '
+            '"answer": str (the exact option TEXT, not a letter; or the word(s) for gap), "accept": [alternative correct answers for gap], '
+            '"how_to_en": str (a hint telling what to look for and where, without giving the answer), "how_to_km": str, '
+            '"evidence": str, "explanation_en": str, "explanation_km": str}')
 GEN_SCHEMA = {
     "reading": '{"title": str, "passage": str (paragraphs separated by \\n\\n, labelled "A ", "B "... for IELTS), '
                '"techniques": [{"en","km"}] (3 expert strategies for THIS question set), '
-               '"questions": [{"id": int, "type": "mcq"|"tfng"|"gap", "prompt": str, "options": [str] (mcq: 4 options; tfng: ["True","False","Not Given"]; gap: []), '
-               '"answer": str (exact option text, or the word(s) for gap), "accept": [alternative correct answers for gap], '
-               '"how_to_en": str (a hint telling what to look for and where, without giving the answer), "how_to_km": str, '
-               '"evidence": str, "explanation_en": str, "explanation_km": str}]}',
+               '"questions": [' + Q_SCHEMA + ']} - use EXACTLY these keys.',
     "listening": '{"title": str, "context": str (one line the candidate reads before listening), '
-                 '"script": [{"speaker": "a"|"b", "name": str, "text": str}] (natural spoken English with fillers, corrections and distractors), '
-                 '"techniques": [{"en","km"}] (3), "questions": [same question objects as reading; evidence quotes the script]}',
+                 '"script": [{"speaker": "a"|"b", "name": str, "text": str (max 2-3 sentences, under 300 characters; split long talks into many lines)}] '
+                 '(natural spoken English with fillers, corrections and distractors), '
+                 '"techniques": [{"en","km"}] (3), "questions": [' + Q_SCHEMA + '; evidence quotes the script]} - use EXACTLY these keys.',
     "writing": '{"title": str, "prompt": str (the full task exactly as the candidate sees it, including any posts), '
                '"minutes": int, "min_words": int, "techniques": [{"en","km"}] (4 expert strategies), '
                '"plan": [{"en","km"}] (a 4-step paragraph plan for this prompt), "useful_language": [6 phrases]}',
@@ -813,6 +815,8 @@ async def get_job(job_id: str, request: Request):
     job = await db.jobs.find_one({"id": job_id, "user_id": user["user_id"]}, {"_id": 0, "user_id": 0})
     if not job:
         raise HTTPException(404, "Job not found")
+    if job["status"] == "running" and datetime.fromisoformat(job["created_at"]) < now() - timedelta(minutes=5):
+        job["status"], job["error"] = "error", "This took too long - please try again."
     return job
 
 
@@ -834,8 +838,15 @@ async def _generate(body: GenIn):
         data = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
         for i, q in enumerate(data.get("questions", [])):
             q["id"] = i + 1
-            q.setdefault("options", [])
+            q["prompt"] = q.get("prompt") or q.get("question") or ""
+            q["explanation_en"] = q.get("explanation_en") or q.get("explanation") or ""
+            q["how_to_en"] = q.get("how_to_en") or q.get("how_to") or q.get("hint") or ""
+            q["options"] = [re.sub(r"^[A-D][.)]\s+", "", str(o)) for o in q.get("options") or []]
             q.setdefault("accept", [])
+            ans = str(q.get("answer", "")).strip()
+            if q["options"] and re.fullmatch(r"[A-Da-d]", ans):
+                ans = q["options"]["ABCD".index(ans.upper())]
+            q["answer"] = re.sub(r"^[A-D][.)]\s+", "", ans) if q["options"] else ans
         if body.skill in ("reading", "listening") and not data.get("questions"):
             raise ValueError("no questions")
     except Exception as e:

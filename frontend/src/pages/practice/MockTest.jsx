@@ -7,7 +7,8 @@ const ORDER = ["listening", "reading", "writing", "speaking"];
 const LABEL = { listening: "Listening", reading: "Reading", writing: "Writing", speaking: "Speaking" };
 
 const overallOf = (exam, scores) => {
-  const v = Object.values(scores).map((s) => Number(s.score));
+  const v = Object.values(scores).map((s) => s.score).filter((s) => s !== null && s !== undefined).map(Number);
+  if (!v.length) return null;
   const avg = v.reduce((a, b) => a + b, 0) / v.length;
   return exam === "ielts" ? Math.round(avg * 2) / 2 : exam === "toefl" ? Math.round(avg) : 5 * Math.round(avg / 5);
 };
@@ -17,7 +18,7 @@ export const MockTest = ({ exam, onExit }) => {
   const [scores, setScores] = useState({});
   const [sectionDone, setSectionDone] = useState(false);
   const skill = ORDER[step];
-  const fmt = (v) => (exam === "ielts" ? Number(v).toFixed(1) : v);
+  const fmt = (v) => (v === null || v === undefined ? "—" : exam === "ielts" ? Number(v).toFixed(1) : v);
 
   if (step >= ORDER.length) {
     return (
@@ -51,6 +52,12 @@ export const MockTest = ({ exam, onExit }) => {
       <div className="mt-6">
         <PracticeRunner key={skill} exam={exam} skill={skill} auto onComplete={(r) => { setScores((s) => ({ ...s, [skill]: r })); setSectionDone(true); }} />
       </div>
+      {skill === "speaking" && !sectionDone && (
+        <button data-testid="mock-skip-speaking-btn" onClick={() => { setScores((s) => ({ ...s, speaking: { skill: "speaking", score: null, detail: "skipped" } })); setStep(step + 1); }}
+          className="mt-6 rounded-full border border-border bg-white px-5 py-2.5 text-sm font-semibold">
+          No microphone? Skip speaking and see my result
+        </button>
+      )}
       {sectionDone && (
         <div className="sticky bottom-24 z-20 mt-6 flex justify-end xl:bottom-6">
           <button data-testid="mock-next-btn" onClick={() => { setSectionDone(false); setStep(step + 1); window.scrollTo(0, 0); }} className="inline-flex items-center gap-2 rounded-full bg-primary px-7 py-3.5 font-semibold text-primary-foreground shadow-lg">
