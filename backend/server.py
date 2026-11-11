@@ -968,11 +968,15 @@ async def technique_drill(body: DrillIn, request: Request):
             .with_model("anthropic", "claude-sonnet-5-5")
         raw = await chat.send_message(UserMessage(text=f"Skill: {t['skill']}. Topic: {random.choice(['travel', 'science', 'work', 'health', 'nature', 'cities', 'education'])}"))
         data = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
+        if not data.get("questions"):
+            raise ValueError("no questions")
         for q in data["questions"]:
             for s in q["steps"]:
                 s["options"] = [str(o) for o in s.get("options", [])]
                 if s.get("answer") not in s["options"] and re.fullmatch(r"[A-Da-d]", str(s.get("answer", ""))):
                     s["answer"] = s["options"]["ABCD".index(s["answer"].upper())]
+                if str(s.get("answer", "")) not in s["options"]:
+                    s["options"].append(str(s.get("answer", "")))
         await mark_activity(user["user_id"])
         return {"type": t, "skill": t["skill"], **data}
     return await start_job(user["user_id"], make)

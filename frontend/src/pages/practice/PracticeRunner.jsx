@@ -43,7 +43,7 @@ export const PracticeRunner = ({ exam, skill, topic = "", onComplete, auto = fal
           <Loader2 size={16} className="animate-spin" /> Writing an original {skill} set in real exam format… ({WAIT[skill]})
         </p>
       )}
-      {set && <div className="mt-6"><Comp key={set.title} set={set} exam={exam} onComplete={onComplete} examMode={examMode} /></div>}
+      {set && <div className="mt-6"><Comp key={`${set.title}-${examMode}`} set={set} exam={exam} onComplete={onComplete} examMode={examMode} /></div>}
     </div>
   );
 };

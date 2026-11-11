@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, X, ArrowRight, RotateCcw, Trophy } from "lucide-react";
 import { PlayButton } from "@/components/PlayButton";
@@ -7,11 +7,13 @@ import { Bi } from "../practice/Techniques";
 const StepCard = ({ step, idx, total, onDone }) => {
   const [wrong, setWrong] = useState([]);
   const [right, setRight] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => { if (idx > 0) ref.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [idx]);
   const pick = (o) => (o === step.answer ? setRight(true) : setWrong((w) => [...w, o]));
   return (
-    <div data-testid={`trainer-step-${idx}`} className="rise rounded-2xl border border-border bg-white p-5">
+    <div ref={ref} data-testid={`trainer-step-${idx}`} className="rise rounded-2xl border border-border bg-white p-5">
       <p className="eyebrow">Step {idx + 1} of {total}</p>
-      <Bi className="mt-2" en={step.instruction_en} km={step.instruction_km} />
+      <Bi className="mt-2" en={step.instruction_en.replace(/^step\s*\d+\s*[:.\-–]\s*/i, "")} km={step.instruction_km} />
       <div className="mt-4 grid gap-2">
         {step.options.map((o, i) => {
           const isWrong = wrong.includes(o);

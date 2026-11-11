@@ -32,7 +32,7 @@ export default function Practice() {
       <div>
         <p className="eyebrow">Practice & mock tests</p>
         <h1 className="mt-3 font-serif text-4xl font-medium tracking-tight sm:text-5xl lg:text-6xl">Train like the real test.</h1>
-        <p className="mt-4 max-w-2xl text-stone-600">Fresh AI-written sets in the official format for every skill. Each set teaches the expert technique, gives a hint for every question, and shows exactly where each answer is.</p>
+        <p className="mt-4 max-w-2xl text-stone-600">Fresh AI-written sets in the official format for every skill. Training mode teaches the technique and gives a hint for every question; Real exam mode is timed with no help. Both show exactly where each answer is after you submit.</p>
         <p lang="km" className="mt-2 max-w-2xl font-khmer text-sm leading-loose text-muted-foreground">លំហាត់ថ្មីៗតាមទម្រង់ប្រឡងពិត៖ ពន្យល់បច្ចេកទេស ផ្តល់គន្លឹះសម្រាប់សំណួរនីមួយៗ និងចង្អុលបង្ហាញកន្លែងដែលមានចម្លើយក្នុងអត្ថបទ។</p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <Segment testId="practice-exam" options={EXAMS} value={exam} onChange={pickExam} />
@@ -55,7 +55,7 @@ export default function Practice() {
           </div>
           <div className="mt-6">
             {mode === "exam" && <p data-testid="exam-mode-note" className="mb-4 rounded-xl bg-muted p-3 text-sm">Real exam mode: timed, no techniques or hints. Explanations and the answer locations appear after you submit. <span lang="km" className="font-khmer">ដូចប្រឡងពិត៖ មានកំណត់ពេល គ្មានគន្លឹះ។</span></p>}
-            <PracticeRunner key={`${exam}-${skill}-${mode}`} exam={exam} skill={skill} topic={topic} examMode={mode === "exam"} />
+            <PracticeRunner key={`${exam}-${skill}`} exam={exam} skill={skill} topic={topic} examMode={mode === "exam"} />
           </div>
         </section>
       )}
