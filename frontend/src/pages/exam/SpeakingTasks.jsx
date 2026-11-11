@@ -24,7 +24,7 @@ export const SpeakingTasks = ({ exam, accent, onDone }) => {
             <button data-testid={`exam-task-toggle-${t.id}`} onClick={() => setOpen(open === t.id ? null : t.id)} className="flex w-full items-center gap-4 p-4 text-left">
               <span className="shrink-0 rounded-full bg-secondary px-3 py-1 text-xs font-semibold">{t.part}</span>
               <span className="line-clamp-1 flex-1 text-sm">{t.prompt}</span>
-              {t.best !== null && t.best !== undefined && <span data-testid={`exam-task-best-${t.id}`} className="shrink-0 font-mono text-xs text-emerald-700">best {fmt(t.best)}</span>}
+              {t.best !== null && t.best !== undefined && <span data-testid={`exam-task-best-${t.id}`} className="shrink-0 font-mono text-xs text-emerald-700">best {t.kind === "repeat" ? `${t.best}%` : fmt(t.best)}</span>}
               <ChevronDown size={16} className={`shrink-0 transition-transform ${open === t.id ? "rotate-180" : ""}`} />
             </button>
             {open === t.id && (
@@ -37,7 +37,7 @@ export const SpeakingTasks = ({ exam, accent, onDone }) => {
                       <PlayButton text={t.prompt} accent={accent} size="sm" testId="exam-repeat-play-btn" />
                       <p className="pt-1 font-serif text-xl">{exam === "toefl" ? "Listen, then repeat exactly what you hear." : t.prompt}</p>
                     </div>
-                    <Recorder target={t.prompt} testId="exam-repeat-record" hint={exam === "toefl" ? "Listen once, then repeat the sentence." : "Read the sentence aloud clearly."} />
+                    <Recorder target={t.prompt} testId="exam-repeat-record" onResult={(r) => api.post("/exam/repeat", { task_id: t.id, score: r.score }).then(done)} hint={exam === "toefl" ? "Listen once, then repeat the sentence." : "Read the sentence aloud clearly."} />
                   </div>
                 )}
               </div>

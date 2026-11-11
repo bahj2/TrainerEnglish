@@ -33,7 +33,7 @@ export const ScoreResult = ({ result, testId }) => (
   </div>
 );
 
-export const Recorder = ({ target, testId = "record", hint }) => {
+export const Recorder = ({ target, testId = "record", hint, onResult }) => {
   const [rec, setRec] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
@@ -48,6 +48,7 @@ export const Recorder = ({ target, testId = "record", hint }) => {
     try {
       const { data } = await api.post("/score", fd);
       setResult(data);
+      onResult?.(data);
     } catch (e) {
       toast.error(errMsg(e, "Could not score your recording"));
     } finally {

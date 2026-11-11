@@ -23,7 +23,7 @@ export const LevelPath = ({ o }) => (
                   <Link to={m.link} className="block">
                     <div className="flex items-center justify-between text-xs">
                       <span className={m.done ? "text-emerald-800" : ""}>{m.done && "✓ "}{m.label}</span>
-                      <span className="font-mono text-muted-foreground">{Math.min(m.current, m.target)}/{m.target}</span>
+                      <span className="font-mono text-muted-foreground">{m.target_label ? `${m.current_label} / ${m.target_label}` : `${Math.min(m.current, m.target)}/${m.target}`}</span>
                     </div>
                     <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
                       <div className={`h-full ${m.done ? "bg-emerald-600" : "bg-primary"}`} style={{ width: `${Math.min(100, (100 * m.current) / m.target)}%` }} />

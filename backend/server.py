@@ -547,7 +547,7 @@ SKILL_NAMES = {"listening": "Listening", "speaking": "Speaking", "vocabulary": "
 WEIGHTS = {"listening": 0.35, "speaking": 0.35, "vocabulary": 0.15, "pronunciation": 0.15}
 
 
-async def abilities(uid: str) -> dict:
+async def abilities(uid: str, exam: str) -> dict:
     st = await db.stats.find_one({"user_id": uid}, {"_id": 0}) or {}
     lt = st.get("listen_total", 0)
     prog = await db.connected_progress.find({"user_id": uid}, {"_id": 0, "level": 1}).to_list(100)
@@ -557,7 +557,7 @@ async def abilities(uid: str) -> dict:
     reviewed = await db.saved_words.count_documents({"user_id": uid, "step": {"$gte": 1}}) + \
         await db.notebook.count_documents({"user_id": uid, "step": {"$gte": 1}})
     saved_any = await db.saved_words.count_documents({"user_id": uid}) + await db.notebook.count_documents({"user_id": uid})
-    attempts = await db.exam_attempts.find({"user_id": uid}, {"_id": 0, "ability": 1}).sort("created_at", -1).to_list(5)
+    attempts = await db.exam_attempts.find({"user_id": uid, "exam": exam, "kind": {"$ne": "repeat"}}, {"_id": 0, "ability": 1}).sort("created_at", -1).to_list(5)
     return {
         "listening": round(listening) if listening is not None else None,
         "speaking": round(sum(a["ability"] for a in attempts) / len(attempts)) if attempts else None,
@@ -585,21 +585,23 @@ async def exam_overview(request: Request, exam: Literal["ielts", "toefl", "duoli
     user = await get_user(request)
     uid, meta = user["user_id"], EXAMS[exam]
     target = (user.get("exam_goals") or {}).get(exam, meta["default"])
-    ab = await abilities(uid)
-    known = {k: v for k, v in ab.items() if v is not None}
-    core = "listening" in known or "speaking" in known
-    overall = sum(v * WEIGHTS[k] for k, v in known.items()) / sum(WEIGHTS[k] for k in known) if core and len(known) >= 2 else None
-    need = ability_for(exam, target)
-    recent = await db.exam_attempts.find({"user_id": uid, "exam": exam}, {"_id": 0, "score": 1}) \
+    ab = await abilities(uid, exam)
+    recent = await db.exam_attempts.find({"user_id": uid, "exam": exam, "kind": {"$ne": "repeat"}}, {"_id": 0, "score": 1}) \
         .sort("created_at", -1).to_list(5)
     speak_now = None
     if recent:
         avg = sum(float(a["score"]) for a in recent) / len(recent)
         speak_now = round(avg * 2) / 2 if exam == "ielts" else int(round(avg)) if exam == "toefl" else int(5 * round(avg / 5))
-    tasks_done = await db.exam_attempts.count_documents({"user_id": uid})
+        ab["speaking"] = ability_for(exam, speak_now)
+    known = {k: v for k, v in ab.items() if v is not None}
+    core = "listening" in known or "speaking" in known
+    overall = sum(v * WEIGHTS[k] for k, v in known.items()) / sum(WEIGHTS[k] for k in known) if core and len(known) >= 2 else None
+    need = ability_for(exam, target)
+    tasks_done = await db.exam_attempts.count_documents({"user_id": uid, "exam": exam})
     levels, current = [], None
     for i, thr in enumerate(LEVEL_ABILITY):
-        missions = [{"id": k, "label": f"{SKILL_NAMES[k]} ≥ {thr}", "current": ab[k] or 0, "target": thr,
+        missions = [{"id": k, "label": f"{SKILL_NAMES[k]} ≈ {to_score(exam, thr)}", "current": ab[k] or 0, "target": thr,
+                     "current_label": str(to_score(exam, ab[k])) if ab[k] is not None else "—", "target_label": str(to_score(exam, thr)),
                      "done": (ab[k] or 0) >= thr, "link": FOCUS_TEXT[k][2]} for k in WEIGHTS]
         missions.append({"id": "tasks", "label": f"{LEVEL_TASKS[i]} speaking tasks", "current": tasks_done,
                          "target": LEVEL_TASKS[i], "done": tasks_done >= LEVEL_TASKS[i], "link": "/exam#speaking"})
@@ -655,6 +657,23 @@ EXAMINER_SYS = (
 )
 
 
+class RepeatIn(BaseModel):
+    task_id: str
+    score: int = Field(ge=0, le=100)
+
+
+@api.post("/exam/repeat")
+async def exam_repeat(body: RepeatIn, request: Request):
+    user = await get_user(request)
+    task = TASK_MAP.get(body.task_id)
+    if not task or task["kind"] != "repeat":
+        raise HTTPException(404, "Task not found")
+    await db.exam_attempts.insert_one({"user_id": user["user_id"], "exam": task["exam"], "task_id": task["id"],
+                                       "kind": "repeat", "score": body.score, "ability": body.score,
+                                       "created_at": now().isoformat()})
+    return {"ok": True}
+
+
 @api.post("/exam/speak")
 async def exam_speak(request: Request, audio: UploadFile = File(...), task_id: str = Form(...),
                      duration: float = Form(0)):
@@ -688,8 +707,11 @@ async def exam_speak(request: Request, audio: UploadFile = File(...), task_id: s
             f"words per minute: {wpm}\nTranscript: {heard}")))
         data = json.loads(re.search(r"\{.*\}", out, re.S).group(0))
         ability = max(0, min(100, int(data["ability"])))
+        lo, hi = {"ielts": (0, 9), "toefl": (0, 120), "duolingo": (10, 160)}[task["exam"]]
+        sc = max(lo, min(hi, float(data["score"])))
+        sc = round(sc * 2) / 2 if task["exam"] == "ielts" else int(round(sc)) if task["exam"] == "toefl" else int(5 * round(sc / 5))
         result = {
-            "transcript": heard, "duration": round(duration), "wpm": wpm, "score": data["score"], "ability": ability,
+            "transcript": heard, "duration": round(duration), "wpm": wpm, "score": sc, "ability": ability,
             "criteria": [{"name": str(c.get("name")), "score": c.get("score"), "comment_en": str(c.get("comment_en", "")),
                           "comment_km": str(c.get("comment_km", ""))} for c in data.get("criteria", [])],
             "strengths": [{"en": str(s.get("en", "")), "km": str(s.get("km", ""))} for s in data.get("strengths", [])],
@@ -702,7 +724,8 @@ async def exam_speak(request: Request, audio: UploadFile = File(...), task_id: s
         logging.exception("exam eval failed")
         raise HTTPException(502, f"Examiner unavailable: {e}")
     await db.exam_attempts.insert_one({"user_id": user["user_id"], "exam": task["exam"], "task_id": task_id,
-                                       "score": result["score"], "ability": ability, "created_at": now().isoformat()})
+                                       "kind": "open", "score": result["score"], "ability": ability,
+                                       "created_at": now().isoformat()})
     await mark_activity(user["user_id"])
     return result
 

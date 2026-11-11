@@ -24,8 +24,12 @@ export default function Exam() {
   useEffect(() => { localStorage.setItem("exam", exam); setO(null); load(); }, [exam, load]);
 
   const setGoal = async (t) => {
-    await api.put("/exam/goal", { exam, target: t });
-    load();
+    try {
+      await api.put("/exam/goal", { exam, target: t });
+      load();
+    } catch {
+      toast.error("Could not save your goal.");
+    }
   };
 
   return (

@@ -29,7 +29,10 @@ Upper-intermediate/advanced English learners (IELTS/TOEFL, university, business)
 
 - Movie Notebook (/notebook): paste subtitles/transcript (<=6000 chars) -> Claude extracts up to 12 phrasal verbs/idioms/expressions/words with English + Khmer meanings, formal equivalent, original sentence, sounds-like; save to spaced Review (mixed with words); line breakdown per sentence. Mobile "More" tab (Fast Speech, Scenes, Notebook). Tested iteration_4.
 
+- Exam Prep (/exam): IELTS / TOEFL / Duolingo with goal score; estimated scores (overall, listening, speaking, vocab, pronunciation) from practice; "Where to improve next" with now→goal points + English/Khmer advice; 4-level path with missions; speaking tasks (open: Whisper + Claude examiner with criteria, improvements with points, better answer; repeat: pronunciation recorder). Tested iteration_5; per-exam isolation and score clamping fixed.
+
 ## Backlog
+- P1: Exam-style Listening tasks (IELTS note completion, TOEFL lecture questions, DET listen & type); full mock tests; score history chart
 - P1: AI-generated scenes from saved words; YouTube link import of transcript lines
 - P1: London accent (Adele-style) pack; accept contractions (gonna) as correct; more sentences per pattern
 - P1: Dedicated British voice provider (ElevenLabs); progress charts; daily goal & reminder emails; add own words

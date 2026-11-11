@@ -1,0 +1,37 @@
+{
+  "summary": "Exam Prep feature (iteration 5) tested end-to-end. Backend: 13/13 pytest pass (overview for ielts/toefl/duolingo incl. defaults 7.0/100/125, estimates null rules, 4 levels with 'tasks' missions, focus fields; 422 bad exam; 401 unauth; goal persist + 400 unsupported + 422 bad exam; tasks counts 6 / 3+2 / 2+3 with best; speak: repeat/unknown task 404, one-word TTS -> 400, IELTS TTS answer -> 200 with score 6.5, 4 correct criteria with km comments, 3 improvements with points, better_answer; overview speaking estimate == examiner score, task best set; TOEFL answer -> criteria Delivery/Language Use/Topic Development, speaking estimate == score 78). Frontend: /exam loads with no page errors; exam-select switching loads per-exam data and goals; exam-goal buttons update exam-goal-value (IELTS 6.5->7.0, TOEFL 110->90); estimate cells; focus list items + Practise link navigates (/listening); 4 level cards; open task shows record + prep buttons, prep timer counts down (58s->56s); repeat tasks (toefl-rep-1, det-read-1) show exam-repeat-record-mic-btn; best badge shown. Nav: nav-exam-link at 1920, hidden at 1024; mobile More menu contains tab-exam-link and navigates; dashboard shortcut-exam works. Regression smoke for dashboard/notebook/review OK.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/exam/overview", "issue": "Speaking ability (abilities()) and tasks_done count attempts from ALL exams, while speak_now is per exam. A TOEFL attempt changes IELTS speaking ability/level missions and overall. Also overall uses ability-mapped speaking (TOEFL: ability 62 -> ~86) instead of examiner score (78), so overall 97 > every TOEFL sub-score except pronunciation, which looks off."},
+      {"endpoint": "/api/exam/overview", "issue": "Top of the IELTS mapping is 8.5 (pronunciation ability 100 -> 8.5), so a 9.0 band can never be shown."},
+      {"endpoint": "/api/exam/speak", "issue": "The LLM score is stored without checks: no clamping to the exam scale, no IELTS 0.5 rounding, and no float cast. If the model returns a string or an out-of-range value, best/max() in /exam/tasks may break or show odd values."},
+      {"endpoint": "/api/exam/speak", "issue": "Repeat-kind tasks (TOEFL Listen & Repeat, DET Read Aloud) never create exam_attempts, so they don't count toward the 'N speaking tasks' missions or the task 'best' badge."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/exam level path", "issues": ["Mission labels show raw 0-100 ability units (e.g. 'Speaking ≥ 62  64/62') instead of exam-scale scores, which confuses users next to the IELTS band display"]},
+      {"screen": "/exam Exam.jsx", "issues": ["setGoal has no try/catch, so a failed PUT gives no error toast"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_exam_api.py", "/app/test_reports/pytest/exam_results.xml"],
+  "action_items": [
+    "Optional: filter speaking ability/tasks_done by exam, or document that they are pooled across exams",
+    "Optional: clamp/round/cast examiner score on save (IELTS to 0.5 steps)",
+    "Optional: show mission thresholds on the exam scale; add error handling to setGoal",
+    "Optional: let IELTS mapping reach 9.0"
+  ],
+  "critical_code_review_comments": [
+    "exam_speak trusts data['score'] from the LLM without validation",
+    "abilities() mixes exams for speaking; the 'tasks' missions count attempts across exams"
+  ],
+  "updated_files": ["/app/backend/tests/test_exam_api.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Made 2 exam_attempts (IELTS, TOEFL) and goals for test-user-1. Cleanup done: deleted the exam_attempts for test-user-1 and unset exam_goals. mark_activity may have updated the streak/activity stats.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: REACT_APP_BACKEND_URL=... pytest tests/test_exam_api.py -p no:xdist -o addopts='' (about 60s, 2 LLM speak calls). Mic recording can't be tested headless. Auth cookie session_token=test_session_1."
+}
