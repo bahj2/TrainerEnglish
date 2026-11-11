@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Flame, Bookmark, Ear, Mic, Headphones, AudioLines } from "lucide-react";
+import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { WordTile } from "@/components/WordTile";
@@ -33,7 +34,9 @@ export default function Dashboard() {
   }, []);
 
   const toggle = async (w) => {
+    if (w.saved) return;
     await api.post(`/words/${w.id}/save`);
+    toast.success(`Saved “${w.word}” to My Words`);
     setD((p) => ({ ...p, saved: p.saved + 1, due: p.due + 1, suggestions: p.suggestions.map((s) => (s.id === w.id ? { ...s, saved: true } : s)) }));
   };
 
@@ -80,7 +83,7 @@ export default function Dashboard() {
           <Link to="/library" data-testid="dashboard-library-link" className="text-sm font-semibold text-primary hover:underline">Browse library</Link>
         </div>
         <div className="mt-6 grid gap-4 md:grid-cols-3">
-          {d?.suggestions.map((w) => <WordTile key={w.id} w={w} onToggle={w.saved ? null : toggle} />)}
+          {d?.suggestions.map((w) => <WordTile key={w.id} w={w} onToggle={toggle} />)}
         </div>
       </section>
     </div>

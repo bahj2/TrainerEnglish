@@ -1,0 +1,42 @@
+{
+  "summary": "First full test of Lexicon Ear. Backend: 16/16 pytest pass (auth/me 200 & 401, 144 words, 8 themes, word detail+404, save/unsave, my-words, review/due, SRS intervals good=3, easy=+2 steps, hard=same, forgot=1, cap 30, invalid rating 400, unsaved 404, TTS us/uk x slow/normal/fast audio/mpeg, /api/score with TTS mp3 -> Whisper score>=70, empty audio 400, Claude coach hook+3 examples persisted, drill sentences all/mine incl. fallback=true, all 288 examples produce a gap with 4 unique options, drill/stress, progress->dashboard listening %). Frontend (Playwright, cookie session): dashboard stats + Words to discover + save from tile, library 144 count, theme filters, My words filter, search, bookmark toggle w/ toast, word page play buttons (AI TTS 200), UK/slow segments, save toggle, coach generate -> result & persists after reload, Listening type round (10) + gap round (10) -> summary, Accent Lab shadow/pairs (hear + say)/stress round -> summary, Review reveal/flip + good/easy -> empty state and persists, settings dialog voice mode persists in localStorage (device mode makes no /api/tts calls), logout (with a TEST session) clears session and redirects, unauth redirect to /, mobile 390px bottom tab bar navigates all 5 tabs with no horizontal overflow. No functional failures found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/progress", "issue": "No validation on correct/total (negative or correct>total accepted), can corrupt listening %. Add Pydantic constraints (ge=0, correct<=total, total<=20) and Literal kind."},
+      {"endpoint": "POST /api/review/{id}", "issue": "rating is free str; use Literal['forgot','hard','good','easy'] (currently returns 400 manually - works)."},
+      {"endpoint": "GET /api/drill/sentences", "issue": "2 gaps use inflected answer (marginalized, emissions) while distractors are base forms - answer is guessable. Minor."},
+      {"endpoint": "POST /api/words/{id}/save then DELETE then POST", "issue": "Unsave+resave resets SRS step to 0 (by design probably)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Dashboard WordTile", "issue": "After saving a suggestion the bookmark button disappears (onToggle=null) - no filled bookmark/'saved' indicator and no toast, unlike Library. User gets no feedback.", "selector": "[data-testid^=word-save-toggle-]", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Listening start / WordStress load / Review load / Dashboard load", "issue": "api calls have no try/catch or error state; a failing API leaves the page stuck on 'Loading…' or start button silently does nothing.", "affected_selectors": ["listening-start-btn", "stress-panel", "review-page", "dashboard-page"]}
+    ],
+    "design_issues": [
+      {"screen": "Global toasts", "issues": ["top-center sonner toast overlaps header nav (Library/Listening links) for a few seconds on desktop"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_lexicon_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Optional: add Pydantic validation on ProgressIn (kind Literal, correct/total bounds) and RateIn (Literal)",
+    "Optional: give dashboard tiles a saved state indicator/toast after saving",
+    "Optional: add error handling (toast) for listening start, stress load, review load, dashboard load"
+  ],
+  "critical_code_review_comments": [
+    "POST /api/auth/logout only reads cookie, not Bearer header - fine for web, but inconsistent with get_user",
+    "PlayButton: clicking another PlayButton while one plays calls stopAudio which resolves the previous promise - works; ok",
+    "Gap-mode filters items without gap; currently all examples produce a gap so rounds stay 10 (verified by test_all_words_have_gap)",
+    "WordPage toggleSave/Library toggle have no try/catch - API error shows no feedback"
+  ],
+  "updated_files": ["/app/backend/tests/test_lexicon_api.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "session_token test_session_1 (test-user-1) from /app/memory/test_credentials.md",
+  "seed_data_creation": "Created TEST_user_logout + TEST_session_logout for logout test, then deleted. test-user-1 state restored afterwards (saved words removed, coach doc removed, stats listen fields unset, pron_count/sum reset to original 1/100). tts_cache entries remain (harmless cache).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=... pytest tests/test_lexicon_api.py (pytest.ini uses xdist loadscope). DO NOT click logout-btn with test_session_1 - logout deletes the session from DB; create a TEST session in user_sessions instead. test_drill_mine_fallback_no_saved skips if user already has saved words. Recording (mic) not testable headless; /api/score tested via TTS mp3 upload."
+}

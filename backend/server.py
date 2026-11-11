@@ -11,13 +11,13 @@ from contextlib import suppress
 from datetime import datetime, timezone, timedelta, date
 from difflib import SequenceMatcher
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Literal
 
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, UploadFile, File, Form, Query
 from motor.motor_asyncio import AsyncIOMotorClient
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pymongo import ASCENDING, IndexModel
 from starlette.middleware.cors import CORSMiddleware
 
@@ -352,14 +352,16 @@ async def drill_stress(request: Request, source: str = "all", n: int = Query(10,
 
 
 class ProgressIn(BaseModel):
-    kind: str
-    correct: int
-    total: int
+    kind: Literal["listening", "stress", "shadowing", "pairs"]
+    correct: int = Field(ge=0, le=20)
+    total: int = Field(ge=1, le=20)
 
 
 @api.post("/progress")
 async def progress(body: ProgressIn, request: Request):
     user = await get_user(request)
+    if body.correct > body.total:
+        raise HTTPException(400, "correct cannot exceed total")
     inc = {}
     if body.kind == "listening":
         inc = {"listen_correct": body.correct, "listen_total": body.total}
