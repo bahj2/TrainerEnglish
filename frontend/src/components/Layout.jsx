@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
-import { Home, BookOpen, Headphones, AudioLines, Layers, Gauge, Clapperboard, NotebookPen, MoreHorizontal, GraduationCap } from "lucide-react";
+import { Home, BookOpen, Headphones, AudioLines, Layers, Gauge, Clapperboard, NotebookPen, MoreHorizontal, GraduationCap, ClipboardCheck } from "lucide-react";
 import { VoiceSettings } from "./VoiceSettings";
 
 const NAV = [
@@ -11,6 +11,7 @@ const NAV = [
   { to: "/scenes", label: "Scenes", icon: Clapperboard, id: "scenes", more: true },
   { to: "/notebook", label: "Notebook", icon: NotebookPen, id: "notebook", more: true },
   { to: "/exam", label: "Exam Prep", icon: GraduationCap, id: "exam", more: true },
+  { to: "/practice", label: "Mock Tests", icon: ClipboardCheck, id: "practice", more: true },
   { to: "/accent", label: "Accent Lab", icon: AudioLines, id: "accent" },
   { to: "/review", label: "Review", icon: Layers, id: "review" },
 ];

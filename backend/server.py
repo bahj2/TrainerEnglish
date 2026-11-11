@@ -29,6 +29,7 @@ from words import WORDS, WORD_MAP, THEMES
 from connected import PATTERNS, PATTERN_MAP
 from scenes import SCENES, SCENE_MAP
 from exams import EXAMS, TASKS, TASK_MAP, LEVEL_ABILITY, LEVEL_NAMES, LEVEL_TASKS, to_score, ability_for
+from practice import FORMATS, WRITING_CRITERIA
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -51,6 +52,8 @@ INDEXES: dict[str, list[IndexModel]] = {
                  IndexModel([("user_id", ASCENDING), ("due", ASCENDING)], name="user_due"),
                  IndexModel([("id", ASCENDING)], name="id", unique=True)],
     "exam_attempts": [IndexModel([("user_id", ASCENDING), ("created_at", ASCENDING)], name="user_created")],
+    "jobs": [IndexModel([("id", ASCENDING)], name="id", unique=True)],
+    "practice_attempts": [IndexModel([("user_id", ASCENDING), ("exam", ASCENDING), ("skill", ASCENDING)], name="user_exam_skill")],
 }
 
 
@@ -542,9 +545,20 @@ FOCUS_TEXT = {
                    "បង្កើនវាក្យសព្ទ៖ រក្សាទុកពាក្យ Academic និង phrases ពីរឿង ហើយរំលឹកឡើងវិញរៀងរាល់ថ្ងៃ។", "/library"),
     "pronunciation": ("Improve clarity: shadow sentences in Accent Lab and Scenes until your match score is 85+.",
                       "កែលម្អការបញ្ចេញសំឡេង៖ និយាយតាមឃ្លានៅ Accent Lab និង Scenes រហូតពិន្ទុបាន 85+។", "/accent"),
+    "reading": ("Do exam-style reading sets: skim first, then scan for keywords and check the highlighted evidence for every mistake.",
+                "ហាត់ Reading តាមទម្រង់ប្រឡង៖ អានរំលងមុន បន្ទាប់មកស្វែងរកពាក្យគន្លឹះ ហើយពិនិត្យកន្លែងដែលមានចម្លើយសម្រាប់កំហុសនីមួយៗ។", "/practice?skill=reading"),
+    "writing": ("Write timed answers and rewrite them using the corrections and the model answer.",
+                "សរសេរចម្លើយក្នុងពេលកំណត់ ហើយសរសេរឡើងវិញដោយប្រើការកែតម្រូវ និងចម្លើយគំរូ។", "/practice?skill=writing"),
 }
-SKILL_NAMES = {"listening": "Listening", "speaking": "Speaking", "vocabulary": "Vocabulary", "pronunciation": "Pronunciation"}
-WEIGHTS = {"listening": 0.35, "speaking": 0.35, "vocabulary": 0.15, "pronunciation": 0.15}
+SKILL_NAMES = {"listening": "Listening", "reading": "Reading", "writing": "Writing", "speaking": "Speaking",
+               "vocabulary": "Vocabulary", "pronunciation": "Pronunciation"}
+WEIGHTS = {"listening": 0.22, "reading": 0.22, "writing": 0.2, "speaking": 0.2, "vocabulary": 0.08, "pronunciation": 0.08}
+
+
+async def practice_ability(uid: str, exam: str, skill: str):
+    docs = await db.practice_attempts.find({"user_id": uid, "exam": exam, "skill": skill}, {"_id": 0, "ability": 1}) \
+        .sort("created_at", -1).to_list(5)
+    return sum(d["ability"] for d in docs) / len(docs) if docs else None
 
 
 async def abilities(uid: str, exam: str) -> dict:
@@ -553,6 +567,11 @@ async def abilities(uid: str, exam: str) -> dict:
     prog = await db.connected_progress.find({"user_id": uid}, {"_id": 0, "level": 1}).to_list(100)
     fast = 100 * sum(p.get("level", 0) for p in prog) / (len(PATTERNS) * len(LADDER))
     listening = 0.8 * (100 * st.get("listen_correct", 0) / lt) + 0.2 * fast if lt >= 10 else None
+    pl = await practice_ability(uid, exam, "listening")
+    if pl is not None:
+        listening = 0.6 * pl + 0.4 * listening if listening is not None else pl
+    reading = await practice_ability(uid, exam, "reading")
+    writing = await practice_ability(uid, exam, "writing")
     pc = st.get("pron_count", 0)
     reviewed = await db.saved_words.count_documents({"user_id": uid, "step": {"$gte": 1}}) + \
         await db.notebook.count_documents({"user_id": uid, "step": {"$gte": 1}})
@@ -560,6 +579,8 @@ async def abilities(uid: str, exam: str) -> dict:
     attempts = await db.exam_attempts.find({"user_id": uid, "exam": exam, "kind": {"$ne": "repeat"}}, {"_id": 0, "ability": 1}).sort("created_at", -1).to_list(5)
     return {
         "listening": round(listening) if listening is not None else None,
+        "reading": round(reading) if reading is not None else None,
+        "writing": round(writing) if writing is not None else None,
         "speaking": round(sum(a["ability"] for a in attempts) / len(attempts)) if attempts else None,
         "vocabulary": round(min(100, 30 + reviewed * 0.7)) if saved_any else None,
         "pronunciation": round(st.get("pron_sum", 0) / pc) if pc else None,
@@ -594,7 +615,7 @@ async def exam_overview(request: Request, exam: Literal["ielts", "toefl", "duoli
         speak_now = round(avg * 2) / 2 if exam == "ielts" else int(round(avg)) if exam == "toefl" else int(5 * round(avg / 5))
         ab["speaking"] = ability_for(exam, speak_now)
     known = {k: v for k, v in ab.items() if v is not None}
-    core = "listening" in known or "speaking" in known
+    core = any(k in known for k in ("listening", "speaking", "reading", "writing"))
     overall = sum(v * WEIGHTS[k] for k, v in known.items()) / sum(WEIGHTS[k] for k in known) if core and len(known) >= 2 else None
     need = ability_for(exam, target)
     tasks_done = await db.exam_attempts.count_documents({"user_id": uid, "exam": exam})
@@ -676,9 +697,11 @@ async def exam_repeat(body: RepeatIn, request: Request):
 
 @api.post("/exam/speak")
 async def exam_speak(request: Request, audio: UploadFile = File(...), task_id: str = Form(...),
-                     duration: float = Form(0)):
+                     duration: float = Form(0), exam: str = Form(""), part: str = Form(""), prompt: str = Form("")):
     user = await get_user(request)
     task = TASK_MAP.get(task_id)
+    if task_id == "custom" and exam in EXAMS and 3 <= len(prompt) <= 600:
+        task = {"id": "custom", "exam": exam, "kind": "open", "part": part[:40] or "Speaking", "prompt": prompt}
     if not task or task["kind"] != "open":
         raise HTTPException(404, "Task not found")
     raw = await audio.read()
@@ -728,6 +751,167 @@ async def exam_speak(request: Request, audio: UploadFile = File(...), task_id: s
                                        "created_at": now().isoformat()})
     await mark_activity(user["user_id"])
     return result
+
+
+# ---------- practice & mock tests ----------
+GEN_SYS = (
+    "You are a senior {name} examiner and expert test-prep coach for Khmer-speaking learners. "
+    "Create ONE original, realistic practice set exactly in the official format described. Use natural, exam-level English. "
+    "Every answer must be clearly supported by the text; 'evidence' must be an EXACT, verbatim quote (5-25 words) "
+    "copied from the passage/script where the answer is found (for Not Given, quote the closest related sentence). "
+    "All *_km fields must be natural, correct Khmer. Reply ONLY with JSON."
+)
+GEN_SCHEMA = {
+    "reading": '{"title": str, "passage": str (paragraphs separated by \\n\\n, labelled "A ", "B "... for IELTS), '
+               '"techniques": [{"en","km"}] (3 expert strategies for THIS question set), '
+               '"questions": [{"id": int, "type": "mcq"|"tfng"|"gap", "prompt": str, "options": [str] (mcq: 4 options; tfng: ["True","False","Not Given"]; gap: []), '
+               '"answer": str (exact option text, or the word(s) for gap), "accept": [alternative correct answers for gap], '
+               '"how_to_en": str (a hint telling what to look for and where, without giving the answer), "how_to_km": str, '
+               '"evidence": str, "explanation_en": str, "explanation_km": str}]}',
+    "listening": '{"title": str, "context": str (one line the candidate reads before listening), '
+                 '"script": [{"speaker": "a"|"b", "name": str, "text": str}] (natural spoken English with fillers, corrections and distractors), '
+                 '"techniques": [{"en","km"}] (3), "questions": [same question objects as reading; evidence quotes the script]}',
+    "writing": '{"title": str, "prompt": str (the full task exactly as the candidate sees it, including any posts), '
+               '"minutes": int, "min_words": int, "techniques": [{"en","km"}] (4 expert strategies), '
+               '"plan": [{"en","km"}] (a 4-step paragraph plan for this prompt), "useful_language": [6 phrases]}',
+    "speaking": '{"title": str, "techniques": [{"en","km"}] (3), '
+                '"questions": [{"part": str, "prompt": str, "seconds": int, "prep": int, "how_to_en": str, "how_to_km": str}]}',
+}
+
+
+class GenIn(BaseModel):
+    exam: Literal["ielts", "toefl", "duolingo"]
+    skill: Literal["reading", "listening", "writing", "speaking"]
+    topic: str = Field(default="", max_length=80)
+
+
+JOB_TASKS = set()
+
+
+async def start_job(uid: str, make):
+    jid = uuid.uuid4().hex
+    await db.jobs.insert_one({"id": jid, "user_id": uid, "status": "running", "created_at": now().isoformat()})
+
+    async def runner():
+        try:
+            res = await make()
+            await db.jobs.update_one({"id": jid}, {"$set": {"status": "done", "result": res}})
+        except HTTPException as e:
+            await db.jobs.update_one({"id": jid}, {"$set": {"status": "error", "error": str(e.detail)}})
+        except Exception as e:
+            logging.exception("job failed")
+            await db.jobs.update_one({"id": jid}, {"$set": {"status": "error", "error": str(e)}})
+    t = asyncio.create_task(runner())
+    JOB_TASKS.add(t)
+    t.add_done_callback(JOB_TASKS.discard)
+    return {"job_id": jid}
+
+
+@api.get("/jobs/{job_id}")
+async def get_job(job_id: str, request: Request):
+    user = await get_user(request)
+    job = await db.jobs.find_one({"id": job_id, "user_id": user["user_id"]}, {"_id": 0, "user_id": 0})
+    if not job:
+        raise HTTPException(404, "Job not found")
+    return job
+
+
+@api.post("/practice/generate")
+async def practice_generate(body: GenIn, request: Request):
+    user = await get_user(request)
+    return await start_job(user["user_id"], lambda: _generate(body))
+
+
+async def _generate(body: GenIn):
+    chat = LlmChat(api_key=LLM_KEY, session_id=f"gen-{uuid.uuid4().hex}",
+                   system_message=GEN_SYS.format(name=EXAMS[body.exam]["name"])) \
+        .with_model("anthropic", "claude-sonnet-5-5")
+    topic = body.topic or random.choice(["environment", "technology", "education", "health", "urban life", "history",
+                                         "psychology", "business", "space science", "culture", "transport", "food"])
+    try:
+        raw = await chat.send_message(UserMessage(text=(
+            f"Format: {FORMATS[body.exam][body.skill]}\nTopic area: {topic}\nJSON schema: {GEN_SCHEMA[body.skill]}")))
+        data = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
+        for i, q in enumerate(data.get("questions", [])):
+            q["id"] = i + 1
+            q.setdefault("options", [])
+            q.setdefault("accept", [])
+        if body.skill in ("reading", "listening") and not data.get("questions"):
+            raise ValueError("no questions")
+    except Exception as e:
+        logging.exception("practice generate failed")
+        raise HTTPException(502, f"Could not create the practice set: {e}")
+    return {"exam": body.exam, "skill": body.skill, "topic": topic, **data}
+
+
+class PracticeResultIn(BaseModel):
+    exam: Literal["ielts", "toefl", "duolingo"]
+    skill: Literal["reading", "listening"]
+    correct: int = Field(ge=0, le=40)
+    total: int = Field(ge=1, le=40)
+
+
+@api.post("/practice/result")
+async def practice_result(body: PracticeResultIn, request: Request):
+    user = await get_user(request)
+    if body.correct > body.total:
+        raise HTTPException(400, "correct cannot exceed total")
+    ability = round(100 * body.correct / body.total)
+    score = to_score(body.exam, ability)
+    await db.practice_attempts.insert_one({"user_id": user["user_id"], "exam": body.exam, "skill": body.skill,
+                                           "correct": body.correct, "total": body.total, "ability": ability,
+                                           "score": score, "created_at": now().isoformat()})
+    await mark_activity(user["user_id"])
+    return {"ability": ability, "score": score}
+
+
+WRITE_SYS = (
+    "You are a strict but kind {name} writing examiner coaching a Khmer-speaking learner. Score realistically; do not inflate. "
+    "Reply ONLY with JSON: {{\"score\": number ({scale}), \"ability\": integer 0-100 (50=B2-, 75=C1, 90=C2), "
+    "\"criteria\": [{{\"name\": one of {criteria}, \"score\": number on the same scale, \"comment_en\", \"comment_km\"}}], "
+    "\"improvements\": [{{\"en\", \"km\", \"points\": like '+0.5 band' or '+5 points'}}] (3 changes that raise the score most), "
+    "\"corrections\": [{{\"original\": exact sentence or phrase from the answer, \"better\": improved version, \"why_en\", \"why_km\"}}] (up to 6), "
+    "\"model_answer\": a high-scoring model answer for the same task}}. km fields must be natural Khmer."
+)
+
+
+class WriteIn(BaseModel):
+    exam: Literal["ielts", "toefl", "duolingo"]
+    prompt: str = Field(min_length=10, max_length=2500)
+    answer: str = Field(min_length=20, max_length=6000)
+    minutes_used: float = 0
+
+
+@api.post("/practice/writing/grade")
+async def writing_grade(body: WriteIn, request: Request):
+    user = await get_user(request)
+    return await start_job(user["user_id"], lambda: _grade(body, user))
+
+
+async def _grade(body: WriteIn, user: dict):
+    meta = EXAMS[body.exam]
+    words = len(norm_words(body.answer))
+    chat = LlmChat(api_key=LLM_KEY, session_id=f"write-{uuid.uuid4().hex}",
+                   system_message=WRITE_SYS.format(name=meta["name"], scale=meta["speak_scale"],
+                                                   criteria=json.dumps(WRITING_CRITERIA[body.exam]))) \
+        .with_model("anthropic", "claude-sonnet-5-5")
+    try:
+        raw = await chat.send_message(UserMessage(text=(
+            f"Task: {body.prompt}\nWords: {words}, minutes used: {round(body.minutes_used)}\nAnswer:\n{body.answer}")))
+        data = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
+        lo, hi = {"ielts": (0, 9), "toefl": (0, 120), "duolingo": (10, 160)}[body.exam]
+        sc = max(lo, min(hi, float(data["score"])))
+        sc = round(sc * 2) / 2 if body.exam == "ielts" else int(round(sc)) if body.exam == "toefl" else int(5 * round(sc / 5))
+        ability = max(0, min(100, int(data["ability"])))
+    except Exception as e:
+        logging.exception("writing grade failed")
+        raise HTTPException(502, f"Examiner unavailable: {e}")
+    await db.practice_attempts.insert_one({"user_id": user["user_id"], "exam": body.exam, "skill": "writing",
+                                           "ability": ability, "score": sc, "created_at": now().isoformat()})
+    await mark_activity(user["user_id"])
+    return {"score": sc, "ability": ability, "words": words, "criteria": data.get("criteria", []),
+            "improvements": data.get("improvements", []), "corrections": data.get("corrections", []),
+            "model_answer": str(data.get("model_answer", ""))}
 
 
 # ---------- connected speech ----------
@@ -880,6 +1064,7 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(level
 @app.on_event("startup")
 async def start_index_build():
     app.state.index_task = asyncio.create_task(ensure_indexes())
+    await db.jobs.update_many({"status": "running"}, {"$set": {"status": "error", "error": "Server restarted — please try again."}})
 
 
 @app.on_event("shutdown")

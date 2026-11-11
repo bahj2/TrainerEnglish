@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Segment, ACCENTS } from "@/components/PracticeSettings";
@@ -41,6 +42,7 @@ export default function Exam() {
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <Segment testId="exam-select" options={EXAM_OPTS} value={exam} onChange={(v) => { setExam(v); setAccent(v === "ielts" ? "uk" : "us"); }} />
           <Segment testId="exam-accent" options={ACCENTS} value={accent} onChange={setAccent} />
+          <Link to="/practice" data-testid="exam-practice-link" className="rounded-full bg-foreground px-5 py-2.5 text-sm font-semibold text-background">Practice all 4 skills & mock tests →</Link>
         </div>
         {o && (
           <div className="mt-4 flex flex-wrap items-center gap-2">

@@ -29,10 +29,15 @@ export const OpenTask = ({ task, exam, accent, onDone }) => {
     fd.append("audio", blob, type.includes("mp4") ? "answer.mp4" : "answer.webm");
     fd.append("task_id", task.id);
     fd.append("duration", String((Date.now() - started.current) / 1000));
+    if (task.id === "custom") {
+      fd.append("exam", exam);
+      fd.append("part", task.part);
+      fd.append("prompt", task.prompt);
+    }
     try {
       const { data } = await api.post("/exam/speak", fd);
       setResult(data);
-      onDone();
+      onDone(data);
     } catch (e) {
       toast.error(errMsg(e, "Could not evaluate your answer"));
     } finally {
