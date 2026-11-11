@@ -19,7 +19,10 @@ export const Highlighted = ({ text, evidence, testId }) => {
 
 export const scrollToMark = () => setTimeout(() => document.querySelector(".evidence-mark")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
 
-export const ReadingSet = ({ set, exam, onComplete }) => {
+const READ_MIN = { ielts: 20, toefl: 12, duolingo: 7 };
+
+export const ReadingSet = ({ set, exam, onComplete, examMode }) => {
+  const [deadline] = useState(() => (examMode ? Date.now() + READ_MIN[exam] * 60000 : null));
   const [evidence, setEvidence] = useState(null);
   const [res, setRes] = useState(null);
   const box = useRef(null);
@@ -37,7 +40,7 @@ export const ReadingSet = ({ set, exam, onComplete }) => {
   };
   return (
     <div data-testid="reading-set" className="space-y-6">
-      <Techniques items={set.techniques} />
+      {(!examMode || res) && <Techniques items={set.techniques} />}
       <div className="grid gap-6 lg:grid-cols-2">
         <article ref={box} className="rounded-2xl border border-border bg-white p-6 lg:sticky lg:top-20 lg:max-h-[78vh] lg:overflow-y-auto">
           <h3 className="font-serif text-2xl font-medium">{set.title}</h3>
@@ -46,7 +49,7 @@ export const ReadingSet = ({ set, exam, onComplete }) => {
           </div>
         </article>
         <div>
-          <Questions questions={set.questions} onSubmit={submit} onLocate={locate} />
+          <Questions questions={set.questions} onSubmit={submit} onLocate={locate} examMode={examMode} deadline={deadline} />
           {res && <p data-testid="reading-estimate" className="mt-2 text-sm text-muted-foreground">Estimated {exam.toUpperCase()} reading ≈ <b className="text-foreground">{exam === "ielts" ? Number(res.score).toFixed(1) : res.score}</b> (from this set only)</p>}
         </div>
       </div>

@@ -7,7 +7,7 @@ import { Techniques } from "./Techniques";
 import { Questions } from "./Questions";
 import { Highlighted, scrollToMark } from "./ReadingSet";
 
-export const ListeningSet = ({ set, exam, onComplete }) => {
+export const ListeningSet = ({ set, exam, onComplete, examMode }) => {
   const accent = exam === "ielts" ? "uk" : "us";
   const [line, setLine] = useState(-1);
   const [plays, setPlays] = useState(0);
@@ -40,7 +40,7 @@ export const ListeningSet = ({ set, exam, onComplete }) => {
 
   return (
     <div data-testid="listening-set" className="space-y-6">
-      <Techniques items={set.techniques} />
+      {(!examMode || done) && <Techniques items={set.techniques} />}
       <div className="rounded-2xl border border-border bg-white p-6">
         <h3 className="font-serif text-2xl font-medium">{set.title}</h3>
         <p className="mt-1 text-sm text-muted-foreground">{set.context}</p>
@@ -64,7 +64,7 @@ export const ListeningSet = ({ set, exam, onComplete }) => {
           </div>
         )}
       </div>
-      <Questions questions={set.questions} onSubmit={submit} onLocate={(e) => { setEvidence(e); scrollToMark(); }} />
+      <Questions examMode={examMode} questions={set.questions} onSubmit={submit} onLocate={(e) => { setEvidence(e); scrollToMark(); }} />
     </div>
   );
 };

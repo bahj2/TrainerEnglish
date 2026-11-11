@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, X, Lightbulb, MapPin } from "lucide-react";
 import { isCorrect } from "@/lib/practice";
 import { Bi } from "./Techniques";
 
-const Question = ({ q, value, onChange, checked, onLocate }) => {
+const Question = ({ q, value, onChange, checked, onLocate, examMode }) => {
   const [hint, setHint] = useState(false);
   const ok = checked && isCorrect(q, value);
   return (
@@ -27,7 +27,7 @@ const Question = ({ q, value, onChange, checked, onLocate }) => {
         </div>
       )}
       <div className="ml-7 mt-3 flex flex-wrap gap-3">
-        {!checked && q.how_to_en && (
+        {!checked && !examMode && q.how_to_en && (
           <button data-testid={`q-${q.id}-hint-btn`} onClick={() => setHint(!hint)} className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
             <Lightbulb size={13} /> {hint ? "Hide hint" : "How to answer this"}
           </button>
@@ -50,16 +50,32 @@ const Question = ({ q, value, onChange, checked, onLocate }) => {
   );
 };
 
-export const Questions = ({ questions, onSubmit, onLocate }) => {
+export const Questions = ({ questions, onSubmit, onLocate, examMode = false, deadline = null }) => {
   const [answers, setAnswers] = useState({});
   const [checked, setChecked] = useState(false);
   const score = questions.filter((q) => isCorrect(q, answers[q.id])).length;
-  const submit = () => { setChecked(true); onSubmit(score, questions.length); };
+  const submit = () => { if (checked) return; setChecked(true); onSubmit(score, questions.length); };
+  const [left, setLeft] = useState(deadline ? Math.round((deadline - Date.now()) / 1000) : null);
+  useEffect(() => {
+    if (!deadline || checked) return;
+    const t = setInterval(() => setLeft(Math.max(0, Math.round((deadline - Date.now()) / 1000))), 1000);
+    return () => clearInterval(t);
+  }, [deadline, checked]);
+  useEffect(() => { if (left === 0 && !checked) submit(); }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div>
+      {examMode && !checked && (
+        <div data-testid="exam-navigator" className="sticky top-16 z-10 mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-white/95 p-3 backdrop-blur">
+          {left !== null && <span data-testid="exam-countdown" className={`mr-2 rounded-full px-3 py-1 font-mono text-sm font-semibold ${left < 120 ? "bg-red-600 text-white" : "bg-foreground text-background"}`}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span>}
+          {questions.map((q) => (
+            <a key={q.id} href={`#q-${q.id}`} onClick={(e) => { e.preventDefault(); document.querySelector(`[data-testid="q-${q.id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }); }}
+              className={`flex h-8 w-8 items-center justify-center rounded-lg font-mono text-xs ${answers[q.id] ? "bg-primary text-primary-foreground" : "border border-border"}`}>{q.id}</a>
+          ))}
+        </div>
+      )}
       <ol className="space-y-3">
         {questions.map((q) => (
-          <Question key={q.id} q={q} value={answers[q.id]} checked={checked} onLocate={onLocate} onChange={(v) => setAnswers({ ...answers, [q.id]: v })} />
+          <Question key={q.id} q={q} examMode={examMode} value={answers[q.id]} checked={checked} onLocate={onLocate} onChange={(v) => setAnswers({ ...answers, [q.id]: v })} />
         ))}
       </ol>
       {!checked ? (

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Bi, Techniques } from "./Techniques";
 import { OpenTask } from "../exam/OpenTask";
 
-export const SpeakingSet = ({ set, exam, onComplete }) => {
+export const SpeakingSet = ({ set, exam, onComplete, examMode }) => {
   const [scores, setScores] = useState({});
   const accent = exam === "ielts" ? "uk" : "us";
   const n = set.questions.length;
@@ -20,7 +20,7 @@ export const SpeakingSet = ({ set, exam, onComplete }) => {
 
   return (
     <div data-testid="speaking-set" className="space-y-6">
-      <Techniques items={set.techniques} />
+      {!examMode && <Techniques items={set.techniques} />}
       <ol className="space-y-4">
         {set.questions.map((q, i) => (
           <li key={i} data-testid={`speaking-q-${i}`} className="rounded-2xl border border-border bg-white p-5">
@@ -30,7 +30,7 @@ export const SpeakingSet = ({ set, exam, onComplete }) => {
             </div>
             <OpenTask task={{ id: "custom", exam, kind: "open", part: q.part, prompt: q.prompt, seconds: q.seconds || 45, prep: q.prep || 0 }}
               exam={exam} accent={accent} onDone={done(i)} />
-            {q.how_to_en && <Bi className="mt-4 rounded-xl bg-accent p-3" en={`Technique: ${q.how_to_en}`} km={q.how_to_km} />}
+            {q.how_to_en && (!examMode || scores[i] !== undefined) && <Bi className="mt-4 rounded-xl bg-accent p-3" en={`Technique: ${q.how_to_en}`} km={q.how_to_km} />}
           </li>
         ))}
       </ol>

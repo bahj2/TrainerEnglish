@@ -30,6 +30,7 @@ from connected import PATTERNS, PATTERN_MAP
 from scenes import SCENES, SCENE_MAP
 from exams import EXAMS, TASKS, TASK_MAP, LEVEL_ABILITY, LEVEL_NAMES, LEVEL_TASKS, to_score, ability_for
 from practice import FORMATS, WRITING_CRITERIA
+from techniques import TYPES, TYPE_MAP
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -923,6 +924,58 @@ async def _grade(body: WriteIn, user: dict):
     return {"score": sc, "ability": ability, "words": words, "criteria": data.get("criteria", []),
             "improvements": data.get("improvements", []), "corrections": data.get("corrections", []),
             "model_answer": str(data.get("model_answer", ""))}
+
+
+# ---------- technique training ----------
+@api.get("/technique/types")
+async def technique_types(request: Request, exam: Literal["ielts", "toefl", "duolingo"] = "ielts"):
+    await get_user(request)
+    return [t for t in TYPES if exam in t["exam"]]
+
+
+DRILL_SYS = (
+    "You are an expert {name} teacher training a BEGINNER, Khmer-speaking learner to use a test technique step by step. "
+    "Create a short practice item for the question type '{qtype}'. "
+    "The fixed technique steps are:\n{steps}\n"
+    "Make ONE mini exam item: 'text' = a short passage (90-140 words) for reading, a short spoken script for listening "
+    "(write it as plain speech), or the task prompt for writing/speaking. Then 2 questions in that format "
+    "(for writing/speaking: 1 question = the task itself). For EACH question, write one guided micro-task per technique step, "
+    "in the same order, each a multiple-choice check of that step (e.g. 'Which are the keywords?', 'What type of word is missing?', "
+    "'Which sentence in the text matches?', 'So the answer is…'; for writing: 'Which is the best thesis?', 'Which idea best supports it?'). "
+    "Each micro-task: {{\"instruction_en\", \"instruction_km\", \"options\": [3-4 strings], \"answer\": exact option text, "
+    "\"why_en\", \"why_km\" (explain why it is right and why the others are wrong)}}. "
+    "Reply ONLY with JSON: {{\"title\": str, \"text\": str, \"questions\": [{{\"prompt\": str, \"steps\": [micro-tasks]}}]}}. "
+    "km fields must be natural, correct Khmer."
+)
+
+
+class DrillIn(BaseModel):
+    exam: Literal["ielts", "toefl", "duolingo"]
+    type_id: str
+
+
+@api.post("/technique/drill")
+async def technique_drill(body: DrillIn, request: Request):
+    user = await get_user(request)
+    t = TYPE_MAP.get(body.type_id)
+    if not t or body.exam not in t["exam"]:
+        raise HTTPException(404, "Question type not found")
+
+    async def make():
+        steps = "\n".join(f"{i + 1}. {s['en']}" for i, s in enumerate(t["steps"]))
+        chat = LlmChat(api_key=LLM_KEY, session_id=f"drill-{uuid.uuid4().hex}",
+                       system_message=DRILL_SYS.format(name=EXAMS[body.exam]["name"], qtype=t["name"], steps=steps)) \
+            .with_model("anthropic", "claude-sonnet-5-5")
+        raw = await chat.send_message(UserMessage(text=f"Skill: {t['skill']}. Topic: {random.choice(['travel', 'science', 'work', 'health', 'nature', 'cities', 'education'])}"))
+        data = json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
+        for q in data["questions"]:
+            for s in q["steps"]:
+                s["options"] = [str(o) for o in s.get("options", [])]
+                if s.get("answer") not in s["options"] and re.fullmatch(r"[A-Da-d]", str(s.get("answer", ""))):
+                    s["answer"] = s["options"]["ABCD".index(s["answer"].upper())]
+        await mark_activity(user["user_id"])
+        return {"type": t, "skill": t["skill"], **data}
+    return await start_job(user["user_id"], make)
 
 
 # ---------- connected speech ----------

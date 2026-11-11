@@ -49,7 +49,7 @@ const WritingFeedback = ({ r, exam }) => {
   );
 };
 
-export const WritingSet = ({ set, exam, onComplete }) => {
+export const WritingSet = ({ set, exam, onComplete, examMode }) => {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState(null);
@@ -58,6 +58,7 @@ export const WritingSet = ({ set, exam, onComplete }) => {
   useEffect(() => { const t = setInterval(() => setSecs(Math.floor((Date.now() - started.current) / 1000)), 1000); return () => clearInterval(t); }, []);
   const words = (text.match(/[A-Za-z0-9']+/g) || []).length;
   const left = set.minutes * 60 - secs;
+  useEffect(() => { if (examMode && left === 0 && !res && !busy && words >= 20) submit(); }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = async () => {
     setBusy(true);
@@ -74,16 +75,16 @@ export const WritingSet = ({ set, exam, onComplete }) => {
 
   return (
     <div data-testid="writing-set" className="space-y-6">
-      <Techniques items={set.techniques} />
+      {(!examMode || res) && <Techniques items={set.techniques} />}
       <div className="rounded-2xl border border-border bg-white p-6">
         <h3 className="font-serif text-2xl font-medium">{set.title}</h3>
         <p data-testid="writing-prompt" className="mt-3 whitespace-pre-line leading-relaxed">{set.prompt}</p>
         <p className="mt-3 text-sm text-muted-foreground">{set.minutes} minutes · at least {set.min_words} words</p>
-        <details className="mt-4 rounded-xl bg-muted p-4">
+        {!examMode && <details className="mt-4 rounded-xl bg-muted p-4">
           <summary data-testid="writing-plan-toggle" className="cursor-pointer text-sm font-semibold text-primary">Show a paragraph plan & useful language</summary>
           <ol className="mt-3 space-y-2">{(set.plan || []).map((p, i) => <li key={i}><Bi en={`${i + 1}. ${p.en}`} km={p.km} /></li>)}</ol>
           <div className="mt-3 flex flex-wrap gap-2">{(set.useful_language || []).map((u) => <span key={u} className="rounded-full bg-white px-3 py-1 text-sm">{u}</span>)}</div>
-        </details>
+        </details>}
       </div>
       {!res && (
         <div>

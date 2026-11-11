@@ -23,6 +23,7 @@ export default function Practice() {
   const [skill, setSkill] = useState(params.get("skill") || "reading");
   const [topic, setTopic] = useState("");
   const [mock, setMock] = useState(false);
+  const [mode, setMode] = useState(params.get("mode") === "exam" ? "exam" : "train");
 
   const pickExam = (v) => { setExam(v); localStorage.setItem("exam", v); };
 
@@ -48,11 +49,13 @@ export default function Practice() {
         <section className="rounded-3xl border border-border bg-white p-6 sm:p-8">
           <div className="flex flex-wrap items-center gap-3">
             <Segment testId="practice-skill" options={SKILLS} value={skill} onChange={setSkill} />
+            <Segment testId="practice-mode" options={[{ value: "train", label: "Training mode" }, { value: "exam", label: "Real exam mode" }]} value={mode} onChange={setMode} />
             <input data-testid="practice-topic-input" value={topic} maxLength={80} onChange={(e) => setTopic(e.target.value)} placeholder="Topic (optional), e.g. climate"
               className="h-10 rounded-full border border-border bg-white px-4 text-sm outline-none focus:border-primary" />
           </div>
           <div className="mt-6">
-            <PracticeRunner key={`${exam}-${skill}`} exam={exam} skill={skill} topic={topic} />
+            {mode === "exam" && <p data-testid="exam-mode-note" className="mb-4 rounded-xl bg-muted p-3 text-sm">Real exam mode: timed, no techniques or hints. Explanations and the answer locations appear after you submit. <span lang="km" className="font-khmer">ដូចប្រឡងពិត៖ មានកំណត់ពេល គ្មានគន្លឹះ។</span></p>}
+            <PracticeRunner key={`${exam}-${skill}-${mode}`} exam={exam} skill={skill} topic={topic} examMode={mode === "exam"} />
           </div>
         </section>
       )}

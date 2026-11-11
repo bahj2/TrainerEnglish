@@ -50,7 +50,7 @@ export const MockTest = ({ exam, onExit }) => {
         ))}
       </div>
       <div className="mt-6">
-        <PracticeRunner key={skill} exam={exam} skill={skill} auto onComplete={(r) => { setScores((s) => ({ ...s, [skill]: r })); setSectionDone(true); }} />
+        <PracticeRunner key={skill} exam={exam} skill={skill} auto examMode onComplete={(r) => { setScores((s) => ({ ...s, [skill]: r })); setSectionDone(true); }} />
       </div>
       {skill === "speaking" && !sectionDone && (
         <button data-testid="mock-skip-speaking-btn" onClick={() => { setScores((s) => ({ ...s, speaking: { skill: "speaking", score: null, detail: "skipped" } })); setStep(step + 1); }}
